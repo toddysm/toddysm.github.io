@@ -38,6 +38,9 @@
   }
 }
 
+/* `dark:` utilities follow the theme toggle, not only the system setting. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @theme inline {
   --color-bg: var(--st-bg);
   --color-surface: var(--st-surface);

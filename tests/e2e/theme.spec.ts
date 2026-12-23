@@ -87,3 +87,27 @@ test("keeps the visitor's choice for the page when storage is unavailable", asyn
   await changes(2);
   expect(await page.locator('html').getAttribute('data-theme')).toBe('dark');
 });
+
+test('re-reads the shared preference when restored from the back/forward cache', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  // Another page on the domain changed the preference while this one was cached (no storage event).
+  await page.evaluate((key) => {
+    localStorage.setItem(key, 'dark');
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  }, KEY);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('follows the system again when another page clears storage', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript((key) => localStorage.setItem(key, 'dark'), KEY);
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.evaluate(() => {
+    localStorage.clear();
+    dispatchEvent(new StorageEvent('storage', { key: null }));
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});

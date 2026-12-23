@@ -8,8 +8,11 @@ import { THEME_STORAGE_KEY } from '../packages/site-theme/src/index.js';
 const BASE = '/regshape/';
 const root = resolve(import.meta.dirname, '..');
 const work = mkdtempSync(join(tmpdir(), 'site-theme-consumer-'));
-const run = (command, args, cwd) =>
+const exec = (command, args, cwd) =>
   execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+// Run npm through Node and its CLI script; Windows .cmd shims can't be launched without a shell.
+const npmCli = process.env.npm_execpath;
+const npm = (args, cwd) => (npmCli ? exec(process.execPath, [npmCli, ...args], cwd) : exec('npm', args, cwd));
 
 const failures = [];
 const check = (condition, message) => {
@@ -17,13 +20,9 @@ const check = (condition, message) => {
 };
 
 try {
-  run('npm', ['run', 'build', '--workspace', '@toddysm/site-theme'], root);
+  npm(['run', 'build', '--workspace', '@toddysm/site-theme'], root);
   const [packed] = JSON.parse(
-    run(
-      'npm',
-      ['pack', '--json', '--ignore-scripts', '--pack-destination', work, '--workspace', '@toddysm/site-theme'],
-      root,
-    ),
+    npm(['pack', '--json', '--ignore-scripts', '--pack-destination', work, '--workspace', '@toddysm/site-theme'], root),
   );
   const packedFiles = packed.files.map((file) => file.path);
   check(packedFiles.includes('dist/styles.css'), 'Packed theme is missing dist/styles.css');
@@ -36,8 +35,10 @@ try {
   manifest.dependencies = { '@toddysm/site-theme': `file:../${packed.filename}`, astro: astroVersion };
   writeFileSync(join(site, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-  run('npm', ['install', '--no-audit', '--no-fund', '--prefer-offline'], site);
-  run('npx', ['--no-install', 'astro', 'build'], site);
+  npm(['install', '--no-audit', '--no-fund', '--prefer-offline'], site);
+  const astroManifest = JSON.parse(readFileSync(join(site, 'node_modules', 'astro', 'package.json'), 'utf8'));
+  const astroBin = typeof astroManifest.bin === 'string' ? astroManifest.bin : astroManifest.bin.astro;
+  exec(process.execPath, [join(site, 'node_modules', 'astro', astroBin), 'build'], site);
 
   const dist = join(site, 'dist');
   const pages = [];

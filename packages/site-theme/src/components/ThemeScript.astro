@@ -27,9 +27,16 @@ import { THEME_STORAGE_KEY } from '../index.js';
   media.addEventListener('change', () => {
     if (!choice) apply(system());
   });
+  // A null key means another page cleared storage.
   window.addEventListener('storage', (event) => {
-    if (event.key !== key) return;
+    if (event.key !== key && event.key !== null) return;
     choice = stored();
+    apply(choice ?? system());
+  });
+  // Pages restored from the back/forward cache missed storage and system changes while cached.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    choice = stored() ?? choice;
     apply(choice ?? system());
   });
   document.addEventListener('DOMContentLoaded', () => apply(root.dataset.theme));

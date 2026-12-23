@@ -6,10 +6,10 @@ Shared Astro layout, components and precompiled Tailwind CSS for https://toddysm
 
 ## What it provides
 
-- `SiteLayout.astro`: page shell with skip link, header, navigation, light/dark toggle and footer.
+- `SiteLayout.astro`: page shell with skip link, header, navigation and light/dark toggle. It renders a footer only when the `footer` slot is filled, and accepts extra `<head>` content through the `head` slot.
 - `components/*`: `Header`, `Footer`, `ThemeToggle` and `ThemeScript`. `ThemeToggle` works only with `ThemeScript` in `<head>`; `SiteLayout` includes both. Its optional `label` prop sets the accessible name (default "Dark mode").
 - `styles.css`: precompiled Tailwind CSS. `SiteLayout` imports it automatically.
-- `tailwind.css`: color tokens and Tailwind `@theme` values for a site's own Tailwind entry.
+- `tailwind.css`: color tokens, Tailwind `@theme` values and a `dark` variant that follows the toggle, for a site's own Tailwind entry (see below).
 - `THEME_STORAGE_KEY` and `withBase()` from the package root.
 
 The theme contains no analytics and no project content.
@@ -29,6 +29,19 @@ const nav = [{ label: 'Guide', href: 'docs/guide/' }];
 ```
 
 Relative `href` and `src` values resolve under the site's Astro `base`, for example `/regshape/`. On a site with a base path, the header also shows a shared home link to `/`.
+
+## Your own Tailwind utilities
+
+`SiteLayout` already loads the theme's base styles, including Tailwind's preflight. To add utilities of your own, import only Tailwind's theme and utilities layers, then the theme tokens:
+
+```css
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source('..');
+@import '@toddysm/site-theme/tailwind.css';
+```
+
+Don't import the full `tailwindcss` entry. Its second copy of preflight overrides the theme's link color and underline.
 
 ## Light and dark mode
 
