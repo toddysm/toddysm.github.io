@@ -13,6 +13,8 @@ export interface SiteLogo {
   src: string;
   /** Leave empty when the logo sits next to the site title. */
   alt?: string;
+  /** Intrinsic width; with `height` it sets the aspect ratio. The logo renders 32 px tall. Defaults to 32. */
   width?: number;
+  /** Intrinsic height. Defaults to 32. */
   height?: number;
 }

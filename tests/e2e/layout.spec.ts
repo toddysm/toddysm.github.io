@@ -29,3 +29,17 @@ test('content links are underlined while header navigation stays plain', async (
   expect(await decoration('Site source')).toContain('underline');
   expect(await decoration('Projects')).toBe('none');
 });
+
+test('a non-square logo keeps its aspect ratio', async ({ page }) => {
+  await page.goto('/');
+  const logo = page.getByRole('banner').locator('img');
+  const wordmark = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="32" viewBox="0 0 96 32"><rect width="96" height="32"/></svg>';
+  await logo.evaluate(async (img: HTMLImageElement, svg: string) => {
+    img.setAttribute('width', '96');
+    img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    await img.decode();
+  }, wordmark);
+  const box = await logo.boundingBox();
+  expect(box?.height).toBe(32);
+  expect(box?.width).toBe(96);
+});
