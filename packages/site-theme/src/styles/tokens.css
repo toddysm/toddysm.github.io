@@ -1,0 +1,51 @@
+/* Color tokens for light and dark mode. Import in a site's Tailwind entry to share the palette. */
+:root {
+  color-scheme: light;
+  --st-bg: #ffffff;
+  --st-surface: #f6f8fa;
+  --st-fg: #1f2328;
+  --st-muted: #59636e;
+  --st-border: #d1d9e0;
+  --st-accent: #0969da;
+  --st-accent-fg: #ffffff;
+  --st-focus: #0969da;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --st-bg: #0d1117;
+  --st-surface: #151b23;
+  --st-fg: #f0f6fc;
+  --st-muted: #9198a1;
+  --st-border: #3d444d;
+  --st-accent: #4493f8;
+  --st-accent-fg: #0d1117;
+  --st-focus: #4493f8;
+}
+
+/* Without JavaScript the theme follows the system setting. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --st-bg: #0d1117;
+    --st-surface: #151b23;
+    --st-fg: #f0f6fc;
+    --st-muted: #9198a1;
+    --st-border: #3d444d;
+    --st-accent: #4493f8;
+    --st-accent-fg: #0d1117;
+    --st-focus: #4493f8;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--st-bg);
+  --color-surface: var(--st-surface);
+  --color-fg: var(--st-fg);
+  --color-muted: var(--st-muted);
+  --color-border: var(--st-border);
+  --color-accent: var(--st-accent);
+  --color-accent-fg: var(--st-accent-fg);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}

@@ -1,0 +1,9 @@
+---
+import SiteLayout from '@toddysm/site-theme/SiteLayout.astro';
+import { nav } from '../nav';
+---
+
+<SiteLayout title="regshape" nav={nav} logo={{ src: 'logo.svg' }} favicon="logo.svg" homeLabel="All projects">
+  <h1>regshape</h1>
+  <a href={`${import.meta.env.BASE_URL}docs/guide/`}>Read the guide</a>
+</SiteLayout>

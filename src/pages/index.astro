@@ -1,0 +1,23 @@
+---
+import SiteLayout from '@toddysm/site-theme/SiteLayout.astro';
+import { site } from '../site.config';
+import '../styles/global.css';
+---
+
+<SiteLayout title={site.title} description={site.description} logo={site.logo} favicon={site.favicon} nav={site.nav}>
+  <section aria-labelledby="intro-heading" class="max-w-3xl">
+    <h1 id="intro-heading" class="text-3xl font-bold tracking-tight sm:text-4xl">Open source by Toddy Mladenov</h1>
+    <p class="mt-4 text-lg text-muted">
+      Tools for container registries, supply chain security and cloud-native infrastructure. Each project welcomes
+      contributors.
+    </p>
+  </section>
+  <section id="projects" aria-labelledby="projects-heading" class="mt-12">
+    <h2 id="projects-heading" class="text-2xl font-semibold">Projects</h2>
+    <p class="mt-2 text-muted">Featured projects are coming soon.</p>
+  </section>
+  <Fragment slot="footer">
+    <p>© Toddy Mladenov</p>
+    <a href="https://github.com/toddysm/toddysm.github.io">Site source</a>
+  </Fragment>
+</SiteLayout>

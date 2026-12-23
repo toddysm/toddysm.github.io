@@ -1,0 +1,64 @@
+---
+import type { NavLink, SiteLogo } from '../index.js';
+import { withBase } from '../index.js';
+import ThemeToggle from './ThemeToggle.astro';
+
+interface Props {
+  title: string;
+  nav?: NavLink[];
+  logo?: SiteLogo;
+  homeLabel?: string;
+}
+
+const { title, nav = [], logo, homeLabel = 'toddysm.github.io' } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const siteHome = withBase('', base);
+const current = Astro.url.pathname;
+---
+
+<header class="border-b border-border">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 sm:px-6">
+    <a href={siteHome} class="flex items-center gap-2 font-semibold text-fg no-underline">
+      {
+        logo && (
+          <img
+            src={withBase(logo.src, base)}
+            alt={logo.alt ?? ''}
+            width={logo.width ?? 32}
+            height={logo.height ?? 32}
+            class="h-8 w-8"
+          />
+        )
+      }
+      <span>{title}</span>
+    </a>
+    {
+      nav.length > 0 && (
+        <nav aria-label="Main">
+          <ul class="flex flex-wrap gap-x-4 gap-y-2">
+            {nav.map((link) => {
+              const href = withBase(link.href, base);
+              return (
+                <li>
+                  <a href={href} aria-current={href === current ? 'page' : undefined} class="text-fg hover:text-accent">
+                    {link.label}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )
+    }
+    <div class="ml-auto flex items-center gap-3">
+      {
+        siteHome !== '/' && (
+          <a href="/" data-shared-home class="text-sm text-muted hover:text-accent">
+            {homeLabel}
+          </a>
+        )
+      }
+      <ThemeToggle />
+    </div>
+  </div>
+</header>

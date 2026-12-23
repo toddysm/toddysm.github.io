@@ -1,0 +1,52 @@
+---
+import '../dist/styles.css';
+import type { NavLink, SiteLogo } from './index.js';
+import { withBase } from './index.js';
+import Footer from './components/Footer.astro';
+import Header from './components/Header.astro';
+import ThemeScript from './components/ThemeScript.astro';
+
+interface Props {
+  /** Site title shown in the header and used as the document title suffix. */
+  title: string;
+  /** Page title; the document title becomes "pageTitle · title". */
+  pageTitle?: string;
+  description?: string;
+  nav?: NavLink[];
+  logo?: SiteLogo;
+  favicon?: string;
+  lang?: string;
+  /** Label of the shared home link to `/`, shown on sites served under a base path. */
+  homeLabel?: string;
+}
+
+const { title, pageTitle, description, nav, logo, favicon, lang = 'en', homeLabel } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const documentTitle = pageTitle ? `${pageTitle} · ${title}` : title;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{documentTitle}</title>
+    {description && <meta name="description" content={description} />}
+    {favicon && <link rel="icon" href={withBase(favicon, base)} />}
+    <ThemeScript />
+    <slot name="head" />
+  </head>
+  <body class="flex min-h-screen flex-col bg-bg text-fg antialiased">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg"
+    >
+      Skip to content
+    </a>
+    <Header title={title} nav={nav} logo={logo} homeLabel={homeLabel} />
+    <main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
+      <slot />
+    </main>
+    <Footer><slot name="footer" /></Footer>
+  </body>
+</html>

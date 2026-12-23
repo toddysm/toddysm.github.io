@@ -1,0 +1,23 @@
+import { expect, test } from '@playwright/test';
+
+test('renders the portfolio through SiteLayout with its own title, logo and navigation', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('toddysm');
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('link', { name: 'toddysm', exact: true })).toHaveAttribute('href', '/');
+  await expect(banner.locator('img[src="/logo.svg"]')).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '#projects');
+  await expect(nav.getByRole('link', { name: 'toddysm.com' })).toHaveAttribute('href', 'https://www.toddysm.com');
+  // The portfolio is served from `/`, so the separate shared home link isn't needed.
+  await expect(page.locator('[data-shared-home]')).toHaveCount(0);
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toContainText('Toddy Mladenov');
+});
+
+test('has no horizontal scrolling at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

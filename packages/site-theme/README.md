@@ -1,0 +1,35 @@
+# @toddysm/site-theme
+
+> **Provisional package name.** The npm scope is not confirmed yet. It is confirmed, and the first version published, in [toddysm/toddysm.github.io#7](https://github.com/toddysm/toddysm.github.io/issues/7). Until then, the package is used only from this repository's workspace.
+
+Shared Astro layout, components and precompiled Tailwind CSS for https://toddysm.github.io/ and the project sites published under it.
+
+## What it provides
+
+- `SiteLayout.astro`: page shell with skip link, header, navigation, light/dark toggle and footer.
+- `components/*`: `Header`, `Footer`, `ThemeToggle` and `ThemeScript`.
+- `styles.css`: precompiled Tailwind CSS. `SiteLayout` imports it automatically.
+- `tailwind.css`: color tokens and Tailwind `@theme` values for a site's own Tailwind entry.
+- `THEME_STORAGE_KEY` and `withBase()` from the package root.
+
+The theme contains no analytics and no project content.
+
+## Use
+
+```astro
+---
+import SiteLayout from '@toddysm/site-theme/SiteLayout.astro';
+const nav = [{ label: 'Guide', href: 'docs/guide/' }];
+---
+
+<SiteLayout title="regshape" nav={nav} logo={{ src: 'logo.svg' }} homeLabel="All projects">
+  <h1>regshape</h1>
+  <Fragment slot="footer"><a href="https://github.com/toddysm/regshape">Source</a></Fragment>
+</SiteLayout>
+```
+
+Relative `href` and `src` values resolve under the site's Astro `base`, for example `/regshape/`. On a site with a base path, the header also shows a shared home link to `/`.
+
+## Light and dark mode
+
+Every site stores the visitor's choice under the same `localStorage` key (`toddysm-site-theme`), so the choice carries across the portfolio and project sites. With nothing stored, the system setting applies. An inline script in `<head>` applies the mode before first paint.

@@ -1,0 +1,7 @@
+/* Portfolio utilities only; base styles and tokens come from the shared theme's precompiled CSS. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@toddysm/site-theme/tailwind.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
