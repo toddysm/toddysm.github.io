@@ -26,7 +26,18 @@ const current = Astro.url.pathname;
             alt={logo.alt ?? ''}
             width={logo.width ?? 32}
             height={logo.height ?? 32}
-            class="h-8 w-auto"
+            class:list={['h-8 w-auto', { 'st-logo-light': logo.srcDark }]}
+          />
+        )
+      }
+      {
+        logo?.srcDark && (
+          <img
+            src={withBase(logo.srcDark, base)}
+            alt={logo.alt ?? ''}
+            width={logo.width ?? 32}
+            height={logo.height ?? 32}
+            class="st-logo-dark h-8 w-auto"
           />
         )
       }

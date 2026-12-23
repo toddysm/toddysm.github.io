@@ -58,4 +58,24 @@
   :root[data-theme='dark'] [data-theme-toggle] .st-icon-sun {
     display: block;
   }
+
+  /* With a dark-mode logo, exactly one logo shows per mode, following the system setting without JavaScript. */
+  .st-logo-dark,
+  :root[data-theme='dark'] .st-logo-light {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .st-logo-dark {
+    display: block;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .st-logo-light {
+      display: none;
+    }
+
+    :root:not([data-theme]) .st-logo-dark {
+      display: block;
+    }
+  }
 }

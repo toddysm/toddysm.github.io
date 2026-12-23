@@ -28,7 +28,7 @@ const nav = [{ label: 'Guide', href: 'docs/guide/' }];
 </SiteLayout>
 ```
 
-The logo renders 32 px tall; pass its intrinsic `width` and `height` when it isn't square. Relative `href` and `src` values resolve under the site's Astro `base`, for example `/regshape/`. On a site with a base path, the header also shows a shared home link to `/`.
+The logo renders 32 px tall; pass its intrinsic `width` and `height` when it isn't square. Add `srcDark` to show a different logo in dark mode. Relative `href` and `src` values resolve under the site's Astro `base`, for example `/regshape/`. On a site with a base path, the header also shows a shared home link to `/`.
 
 ## Your own Tailwind utilities
 

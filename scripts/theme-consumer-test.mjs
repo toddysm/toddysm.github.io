@@ -1,7 +1,9 @@
 // Installs the packed theme into a minimal Astro site served under /regshape/ and checks its links and assets.
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { chromium } from '@playwright/test';
 import { dirname, join, relative, resolve } from 'node:path';
 import { THEME_STORAGE_KEY } from '../packages/site-theme/src/index.js';
 
@@ -79,8 +81,54 @@ try {
       check(existsSync(file), `${name}: ${attribute}="${url}" does not resolve to a built file`);
     }
   }
+
+  await checkLogos(dist);
 } finally {
   rmSync(work, { recursive: true, force: true });
+}
+
+// Serves the fixture under its base path and checks that exactly one logo shows in each mode.
+async function checkLogos(dist) {
+  const types = { '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.js': 'text/javascript' };
+  const server = createServer((request, response) => {
+    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const relativePath = path.startsWith(BASE) ? path.slice(BASE.length) : null;
+    const file = relativePath === null ? null : join(dist, relativePath.endsWith('/') || relativePath === '' ? join(relativePath, 'index.html') : relativePath);
+    if (!file || !file.startsWith(dist) || !existsSync(file)) {
+      response.writeHead(404).end();
+      return;
+    }
+    const extension = file.slice(file.lastIndexOf('.'));
+    response.writeHead(200, { 'content-type': types[extension] ?? 'application/octet-stream' }).end(readFileSync(file));
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${server.address().port}${BASE}`;
+  const browser = await chromium.launch();
+  try {
+    const cases = [
+      { name: 'light, stored', colorScheme: 'dark', stored: 'light', javaScriptEnabled: true, expected: 'logo.svg' },
+      { name: 'dark, stored', colorScheme: 'light', stored: 'dark', javaScriptEnabled: true, expected: 'logo-dark.svg' },
+      { name: 'dark system, no JavaScript', colorScheme: 'dark', stored: null, javaScriptEnabled: false, expected: 'logo-dark.svg' },
+      { name: 'light system, no JavaScript', colorScheme: 'light', stored: null, javaScriptEnabled: false, expected: 'logo.svg' },
+    ];
+    for (const { name, colorScheme, stored, javaScriptEnabled, expected } of cases) {
+      const context = await browser.newContext({ colorScheme, javaScriptEnabled });
+      if (stored) await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [THEME_STORAGE_KEY, stored]);
+      const page = await context.newPage();
+      await page.goto(url);
+      const visible = await page.locator('header img').evaluateAll((images) =>
+        images.filter((image) => getComputedStyle(image).display !== 'none').map((image) => image.getAttribute('src')),
+      );
+      check(
+        visible.length === 1 && visible[0] === `${BASE}${expected}`,
+        `${name}: expected only ${BASE}${expected} visible, got ${JSON.stringify(visible)}`,
+      );
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
 }
 
 if (failures.length > 0) {

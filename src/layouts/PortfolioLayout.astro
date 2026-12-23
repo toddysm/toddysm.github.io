@@ -1,0 +1,24 @@
+---
+// Wraps the shared theme layout with the portfolio's title, logo, icons, navigation and footer.
+import SiteLayout from '@toddysm/site-theme/SiteLayout.astro';
+import { site } from '../site.config';
+import '../styles/global.css';
+
+interface Props {
+  pageTitle?: string;
+  description?: string;
+}
+
+const { pageTitle, description = site.description } = Astro.props;
+---
+
+<SiteLayout title={site.title} pageTitle={pageTitle} description={description} logo={site.logo} nav={site.nav}>
+  <Fragment slot="head">
+    {site.icons.map((icon) => <link rel={icon.rel} href={icon.href} sizes={icon.sizes} type={icon.type} />)}
+  </Fragment>
+  <slot />
+  <Fragment slot="footer">
+    <p>© Toddy Mladenov</p>
+    <a href="https://github.com/toddysm/toddysm.github.io">Site source</a>
+  </Fragment>
+</SiteLayout>

@@ -11,6 +11,8 @@ export interface NavLink {
 export interface SiteLogo {
   /** Site-relative (resolved under the base path), root-absolute or external URL. */
   src: string;
+  /** Optional logo for dark mode, resolved like `src`. Without it, `src` is used in both modes. */
+  srcDark?: string;
   /** Leave empty when the logo sits next to the site title. */
   alt?: string;
   /** Intrinsic width; with `height` it sets the aspect ratio. The logo renders 32 px tall. Defaults to 32. */
