@@ -18,6 +18,7 @@
     "test:unit": "vitest run",
     "pretest:e2e": "playwright install chromium",
     "test:e2e": "playwright test",
+    "pretest:consumer": "playwright install chromium",
     "test:consumer": "node scripts/theme-consumer-test.mjs",
     "test": "npm run test:unit && npm run test:e2e && npm run check:dist && npm run test:consumer",
     "validate": "npm ci && npm run check && npm test && npm run build"

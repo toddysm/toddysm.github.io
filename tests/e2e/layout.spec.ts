@@ -67,9 +67,12 @@ test('links the toddysm.com icons, all served from this site', async ({ page, re
 });
 
 test('makes no requests to other origins', async ({ page, baseURL }) => {
+  expect(baseURL).toBeTruthy();
+  const origin = new URL(baseURL as string).origin;
   const external: string[] = [];
   page.on('request', (request) => {
-    if (!request.url().startsWith(baseURL ?? '') && !request.url().startsWith('data:')) external.push(request.url());
+    const url = new URL(request.url());
+    if (url.protocol !== 'data:' && url.origin !== origin) external.push(request.url());
   });
   await page.goto('/');
   await page.waitForLoadState('networkidle');
