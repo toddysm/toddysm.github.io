@@ -47,6 +47,12 @@ const documentTitle = pageTitle ? `${pageTitle} · ${title}` : title;
     <main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
       <slot />
     </main>
-    <Footer><slot name="footer" /></Footer>
+    {
+      Astro.slots.has('footer') && (
+        <Footer>
+          <slot name="footer" />
+        </Footer>
+      )
+    }
   </body>
 </html>

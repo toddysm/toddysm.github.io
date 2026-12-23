@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const MAX_INLINE_SCRIPT_BYTES = 2048;
-const FRAMEWORK_MARKERS = ['astro-island', 'react-dom', 'preact', 'svelte', 'vue', 'solid-js'];
+const FRAMEWORK_MARKERS = ['react-dom', 'preact', 'svelte', 'vue', 'solid-js'];
 
 const dist = resolve(import.meta.dirname, '..', 'dist');
 const files = [];
@@ -25,12 +25,13 @@ if (scripts.length > 0) {
 for (const file of files.filter((path) => path.endsWith('.html'))) {
   const html = readFileSync(file, 'utf8');
   const name = relative(dist, file);
-  for (const marker of FRAMEWORK_MARKERS) {
-    if (html.includes(marker)) failures.push(`${name}: contains UI framework marker "${marker}"`);
-  }
+  if (html.includes('<astro-island')) failures.push(`${name}: hydrates an Astro island`);
   const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
-  for (const [, attributes] of inline) {
+  for (const [, attributes, body] of inline) {
     if (/\bsrc=/.test(attributes)) failures.push(`${name}: loads an external script`);
+    for (const marker of FRAMEWORK_MARKERS) {
+      if (body.includes(marker)) failures.push(`${name}: script contains UI framework marker "${marker}"`);
+    }
   }
   const bytes = inline.reduce((total, [, , body]) => total + Buffer.byteLength(body), 0);
   if (inline.length > 1) failures.push(`${name}: has ${inline.length} scripts; only the theme script is allowed`);

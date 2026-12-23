@@ -1,5 +1,7 @@
 ---
+// Requires ThemeScript in <head>: it reveals the button, handles clicks and keeps aria-pressed in sync.
 interface Props {
+  /** Accessible name of the toggle. */
   label?: string;
 }
 const { label = 'Dark mode' } = Astro.props;

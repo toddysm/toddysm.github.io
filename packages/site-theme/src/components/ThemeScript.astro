@@ -21,18 +21,23 @@ import { THEME_STORAGE_KEY } from '../index.js';
       button.setAttribute('aria-pressed', String(mode === 'dark'));
     }
   };
-  apply(stored() ?? system());
+  // The explicit choice is kept in memory too, so it survives when storage is unavailable.
+  let choice = stored();
+  apply(choice ?? system());
   media.addEventListener('change', () => {
-    if (!stored()) apply(system());
+    if (!choice) apply(system());
   });
   window.addEventListener('storage', (event) => {
-    if (event.key === key) apply(stored() ?? system());
+    if (event.key !== key) return;
+    choice = stored();
+    apply(choice ?? system());
   });
   document.addEventListener('DOMContentLoaded', () => apply(root.dataset.theme));
   document.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest('[data-theme-toggle]') : null;
     if (!button) return;
     const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    choice = next;
     try {
       localStorage.setItem(key, next);
     } catch {

@@ -17,8 +17,13 @@ const check = (condition, message) => {
 };
 
 try {
+  run('npm', ['run', 'build', '--workspace', '@toddysm/site-theme'], root);
   const [packed] = JSON.parse(
-    run('npm', ['pack', '--json', '--pack-destination', work, '--workspace', '@toddysm/site-theme'], root),
+    run(
+      'npm',
+      ['pack', '--json', '--ignore-scripts', '--pack-destination', work, '--workspace', '@toddysm/site-theme'],
+      root,
+    ),
   );
   const packedFiles = packed.files.map((file) => file.path);
   check(packedFiles.includes('dist/styles.css'), 'Packed theme is missing dist/styles.css');
@@ -53,6 +58,7 @@ try {
     check(/<a href="\/" data-shared-home/.test(html), `${name}: shared home link does not point to /`);
     check(html.includes(`href="${BASE}docs/guide/"`), `${name}: deep link is not under ${BASE}`);
     check(/<link rel="stylesheet" href="\/regshape\/_astro\//.test(html), `${name}: stylesheet is not under ${BASE}`);
+    check(!html.includes('<footer'), `${name}: renders an empty footer although no footer slot was given`);
 
     for (const [, attribute, url] of html.matchAll(/\s(href|src)="(\/[^"#?]*)/g)) {
       if (url === '/') {

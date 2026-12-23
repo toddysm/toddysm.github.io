@@ -40,7 +40,7 @@ const current = Astro.url.pathname;
               const href = withBase(link.href, base);
               return (
                 <li>
-                  <a href={href} aria-current={href === current ? 'page' : undefined} class="text-fg hover:text-accent">
+                  <a href={href} aria-current={href === current ? 'page' : undefined} class="text-fg no-underline hover:text-accent hover:underline">
                     {link.label}
                   </a>
                 </li>
@@ -53,7 +53,7 @@ const current = Astro.url.pathname;
     <div class="ml-auto flex items-center gap-3">
       {
         siteHome !== '/' && (
-          <a href="/" data-shared-home class="text-sm text-muted hover:text-accent">
+          <a href="/" data-shared-home class="text-sm text-muted no-underline hover:text-accent hover:underline">
             {homeLabel}
           </a>
         )

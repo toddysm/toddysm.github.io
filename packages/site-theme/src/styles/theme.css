@@ -18,6 +18,7 @@
 
   a {
     color: var(--st-accent);
+    text-decoration-line: underline;
     text-underline-offset: 0.2em;
   }
 

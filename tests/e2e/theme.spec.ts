@@ -62,3 +62,28 @@ test('applies a stored mode before first paint', async ({ page }) => {
   // The mode was set while only <head> existed, so the first paint already uses it.
   expect(first).toEqual({ theme: 'dark', bodyParsed: false });
 });
+
+test("keeps the visitor's choice for the page when storage is unavailable", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Storage is disabled', 'SecurityError');
+    };
+    const state = window as unknown as { mediaChanges: number };
+    state.mediaChanges = 0;
+    // Registered after the theme script's listener, so it runs once the theme has reacted.
+    addEventListener('DOMContentLoaded', () => {
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => state.mediaChanges++);
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const changes = (count: number) =>
+    page.waitForFunction((n) => (window as unknown as { mediaChanges: number }).mediaChanges >= n, count);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await changes(1);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await changes(2);
+  expect(await page.locator('html').getAttribute('data-theme')).toBe('dark');
+});

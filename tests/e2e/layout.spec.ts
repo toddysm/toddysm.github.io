@@ -21,3 +21,11 @@ test('has no horizontal scrolling at 320 px', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('content links are underlined while header navigation stays plain', async ({ page }) => {
+  await page.goto('/');
+  const decoration = (name: string) =>
+    page.getByRole('link', { name, exact: true }).evaluate((el) => getComputedStyle(el).textDecorationLine);
+  expect(await decoration('Site source')).toContain('underline');
+  expect(await decoration('Projects')).toBe('none');
+});
