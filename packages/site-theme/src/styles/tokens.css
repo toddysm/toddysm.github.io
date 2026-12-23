@@ -38,8 +38,17 @@
   }
 }
 
-/* `dark:` utilities follow the theme toggle, not only the system setting. */
-@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* `dark:` utilities follow the theme toggle and, without JavaScript, the system setting, like the tokens above. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --color-bg: var(--st-bg);

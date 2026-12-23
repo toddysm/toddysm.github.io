@@ -111,3 +111,20 @@ test('follows the system again when another page clears storage', async ({ page 
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
+
+test('follows the system after storage was cleared while the page was in the back/forward cache', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript((key) => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem(key, 'dark');
+    }
+  }, KEY);
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.evaluate(() => {
+    localStorage.clear();
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});

@@ -1,5 +1,11 @@
 ---
 // Runs inline in <head>, before the body is parsed, so the stored or system mode applies before first paint.
+// Comments live here rather than in the script, because the script ships on every page:
+// - `choice` is the explicit choice, kept in memory so it survives when storage is unavailable.
+// - `seen` is the last stored value, so only a real change in storage replaces that choice.
+// - A storage event with a null key means another page cleared storage.
+// - `pageshow` with `persisted` re-syncs pages restored from the back/forward cache, which missed storage events.
+// - If storage is unavailable (for example in private browsing), the choice lasts for this page only.
 import { THEME_STORAGE_KEY } from '../index.js';
 ---
 
@@ -21,23 +27,25 @@ import { THEME_STORAGE_KEY } from '../index.js';
       button.setAttribute('aria-pressed', String(mode === 'dark'));
     }
   };
-  // The explicit choice is kept in memory too, so it survives when storage is unavailable.
-  let choice = stored();
+  let seen = stored();
+  let choice = seen;
+  const sync = () => {
+    const now = stored();
+    if (now !== seen) {
+      seen = now;
+      choice = now;
+    }
+    apply(choice ?? system());
+  };
   apply(choice ?? system());
   media.addEventListener('change', () => {
     if (!choice) apply(system());
   });
-  // A null key means another page cleared storage.
   window.addEventListener('storage', (event) => {
-    if (event.key !== key && event.key !== null) return;
-    choice = stored();
-    apply(choice ?? system());
+    if (event.key === key || event.key === null) sync();
   });
-  // Pages restored from the back/forward cache missed storage and system changes while cached.
   window.addEventListener('pageshow', (event) => {
-    if (!event.persisted) return;
-    choice = stored() ?? choice;
-    apply(choice ?? system());
+    if (event.persisted) sync();
   });
   document.addEventListener('DOMContentLoaded', () => apply(root.dataset.theme));
   document.addEventListener('click', (event) => {
@@ -47,9 +55,8 @@ import { THEME_STORAGE_KEY } from '../index.js';
     choice = next;
     try {
       localStorage.setItem(key, next);
-    } catch {
-      // Storage can be unavailable (for example in private browsing); the choice then lasts for this page only.
-    }
+      seen = next;
+    } catch {}
     apply(next);
   });
 </script>

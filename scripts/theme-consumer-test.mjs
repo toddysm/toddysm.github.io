@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { THEME_STORAGE_KEY } from '../packages/site-theme/src/index.js';
 
 const BASE = '/regshape/';
@@ -11,7 +11,12 @@ const work = mkdtempSync(join(tmpdir(), 'site-theme-consumer-'));
 const exec = (command, args, cwd) =>
   execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 // Run npm through Node and its CLI script; Windows .cmd shims can't be launched without a shell.
-const npmCli = process.env.npm_execpath;
+const bundledNpmCli = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+const npmCli =
+  process.env.npm_execpath ?? (process.platform === 'win32' && existsSync(bundledNpmCli) ? bundledNpmCli : undefined);
+if (npmCli === undefined && process.platform === 'win32') {
+  throw new Error('npm CLI not found; run this test with npm run test:consumer');
+}
 const npm = (args, cwd) => (npmCli ? exec(process.execPath, [npmCli, ...args], cwd) : exec('npm', args, cwd));
 
 const failures = [];
