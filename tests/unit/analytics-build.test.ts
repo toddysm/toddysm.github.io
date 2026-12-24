@@ -78,7 +78,8 @@ describe('analytics build configuration', { timeout: 120_000 }, () => {
       expect(html).not.toMatch(/<script[^>]+src="[^"]*googletagmanager/);
     }
     const privacy = read('privacy/index.html');
-    for (const topic of ['Who runs this site', 'Google Analytics collects', '_ga', 'The legal basis is your consent', 'outside the European Economic Area', "keeps event-level data for 2 months after it's collected, and user-level data linked to cookies or other identifiers for 2 months after your most recent visit.", "After that, Google deletes it automatically in a monthly clean-up.", 'note that value before you reject', 'right to lodge a complaint', 'Cookie settings', 'open an issue on GitHub', "Don't post personal information", 'href="mailto:privacy@example.com"', 'Last updated']) {
+    for (const topic of ['Who runs this site', 'Google Analytics collects', '_ga', 'The legal basis is your consent', 'outside the European Economic Area', "keeps event-level data for 2 months after it's collected, and user-level data linked to cookies or other identifiers for 2 months after your most recent visit.",
+      "After that, Google deletes it automatically in a monthly clean-up.", 'note that value before you reject', 'right to lodge a complaint', 'Cookie settings', 'open an issue on GitHub', "Don't post personal information", 'href="mailto:privacy@example.com"', 'Last updated']) {
       expect(privacy, topic).toContain(topic);
     }
     expect(checkDist({ PUBLIC_GA4_ID: 'G-ABC123XYZ9' }).status).toBe(0);
