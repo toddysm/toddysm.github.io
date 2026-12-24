@@ -336,7 +336,7 @@ test('the privacy page covers analytics, cookies, legal basis, retention, rights
     "as a data processor under Google's data processing terms",
     'outside the European Economic Area, including the United States, under the EU-U.S. Data Privacy Framework',
     'See how Google uses data.',
-    "keeps event-level data for 2 months after it's collected, and user-level data linked to cookies or other identifiers for 2 months after your most recent visit",
+    "keeps event-level data for 2 months after it's collected, and user-level data linked to cookies or other identifiers for 2 months after your most recent visit.", "After that, Google deletes it automatically in a monthly clean-up.",
     'note that value before you reject analytics cookies',
     "doesn't affect the lawfulness of processing before you withdrew it",
     'Rejecting deletes the analytics cookies',
