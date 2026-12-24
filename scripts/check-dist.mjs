@@ -1,4 +1,6 @@
-// Fails when the built site ships more client JavaScript than the theme's pre-paint script and toggle.
+// Checks the built site: reserved top-level paths only (never a featured repository's name),
+// sitemaps that list only portfolio pages, no links to unpublished project sites, and no
+// client JavaScript beyond the theme's pre-paint script and toggle.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { checkSitemap, checkTopLevel, checkUnpublishedLinks, readProjects } from './lib/dist-checks.mjs';
