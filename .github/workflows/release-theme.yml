@@ -166,5 +166,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FILE: ${{ needs.build.outputs.file }}
         run: |
+          signer="$(node scripts/theme-release.mjs signer "$REPOSITORY")"
+          test -n "$signer"
           gh release download "$TAG" --repo "$REPOSITORY" --pattern "$FILE" --dir verify
-          gh attestation verify "verify/$FILE" --repo "$REPOSITORY" --signer-workflow "$(node scripts/theme-release.mjs signer "$REPOSITORY")"
+          gh attestation verify "verify/$FILE" --repo "$REPOSITORY" --signer-workflow "$signer"
