@@ -19,7 +19,7 @@ export const site = {
   ] satisfies NavLink[],
   personalSite,
   operator: 'Toddy Mladenov',
-  // Must match the data retention setting of the GA4 property.
+  // Must match both GA4 retention settings (event data and user data), with "Reset user data on new activity" on.
   analyticsRetention: '2 months',
   profiles: [
     { label: 'GitHub', href: 'https://github.com/toddysm' },

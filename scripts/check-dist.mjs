@@ -7,7 +7,8 @@ import { join, relative, resolve } from 'node:path';
 import { checkSitemap, checkTopLevel, checkUnpublishedLinks, readProjects } from './lib/dist-checks.mjs';
 
 const MAX_THEME_SCRIPT_BYTES = 2048;
-const MAX_CONSENT_SCRIPT_BYTES = 4608;
+// The consent script ships only when analytics is configured.
+const MAX_CONSENT_SCRIPT_BYTES = 5120;
 const ANALYTICS_MARKERS = ['googletagmanager', 'google-analytics', 'analytics.google.com', 'gtag(', 'data-consent', 'Cookie settings'];
 const TEXT_FILE = /\.(?:html|m?js|cjs|css|xml|txt|json|webmanifest|svg)$/;
 const FRAMEWORK_MARKERS = ['react-dom', 'preact', 'svelte', 'vue', 'solid-js'];

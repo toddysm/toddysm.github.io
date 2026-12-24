@@ -11,6 +11,18 @@ const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag
 const GTAG = `https://www.googletagmanager.com/gtag/js?id=${ID}`;
 const ALL_DENIED = { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
 
+// Like gtag.js, the stub sends a final hit while the page unloads unless GA is disabled. Requests made
+// during unload can escape page.route, so the stub also records the hit in localStorage, which survives
+// the reload.
+const UNLOAD_HIT = '__gaUnloadHit';
+const GTAG_STUB = `window.__gtagLoaded = (window.__gtagLoaded || 0) + 1;
+addEventListener('pagehide', () => {
+  if (window['ga-disable-${ID}'] === true) return;
+  localStorage.setItem('${UNLOAD_HIT}', '1');
+  navigator.sendBeacon('https://www.google-analytics.com/g/collect?v=2&tid=${ID}&en=user_engagement');
+});`;
+const unloadHit = (page: Page) => page.evaluate((key) => localStorage.getItem(key), UNLOAD_HIT);
+
 /** Records every request that leaves the test origin; only gtag.js gets a (stub) answer. */
 async function trackExternal(page: Page, baseURL: string | undefined) {
   const origin = new URL(baseURL!).origin;
@@ -21,7 +33,7 @@ async function trackExternal(page: Page, baseURL: string | undefined) {
       const url = route.request().url();
       requests.push(url);
       if (url.startsWith('https://www.googletagmanager.com/gtag/js')) {
-        await route.fulfill({ contentType: 'text/javascript', body: 'window.__gtagLoaded = (window.__gtagLoaded || 0) + 1;' });
+        await route.fulfill({ contentType: 'text/javascript', body: GTAG_STUB });
       } else {
         await route.abort();
       }
@@ -131,7 +143,9 @@ test('withdrawing in Cookie settings reloads without the tag, deletes the _ga co
   await expect(banner(page)).toContainText('Current choice: accepted.');
   requests.length = 0;
   await Promise.all([page.waitForEvent('load'), reject(page).click()]);
-  // A loaded tag can't be fully stopped in place, so the page reloads without it.
+  // A loaded tag can't be fully stopped in place, so the page reloads without it, and it was disabled
+  // before unloading, so it sent no final hit.
+  expect(await unloadHit(page)).toBeNull();
   expect(await gtagLoaded(page)).toBe(0);
   expect(await gaDisabled(page)).toBe(true);
   expect(await gaCookies(page)).toEqual([]);
@@ -140,6 +154,72 @@ test('withdrawing in Cookie settings reloads without the tag, deletes the _ga co
   await expect(page.getByRole('status')).toContainText('Analytics cookies rejected');
   await page.waitForLoadState('networkidle');
   expect(requests).toEqual([]);
+});
+
+test('when the choice cannot be stored, analytics stays off and the page says so', async ({ page, baseURL }) => {
+  const requests = await trackExternal(page, baseURL);
+  await page.addInitScript((key) => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name: string, value: string) {
+      if (name === key) throw new DOMException('blocked', 'SecurityError');
+      return setItem.call(this, name, value);
+    };
+  }, CONSENT_KEY);
+  await page.goto('/');
+  await accept(page).click();
+  await expect(banner(page)).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText("Your choice couldn't be saved in this browser, so analytics stays off.");
+  await page.waitForLoadState('networkidle');
+  expect(await gtagLoaded(page)).toBe(0);
+  expect(requests).toEqual([]);
+});
+
+test('a rejection that cannot be stored still stops analytics and removes the earlier acceptance', async ({ page, baseURL }) => {
+  await trackExternal(page, baseURL);
+  await page.addInitScript(
+    ([key, accepted]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem(key, accepted);
+      }
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name: string, value: string) {
+        if (name === key) throw new DOMException('quota', 'QuotaExceededError');
+        return setItem.call(this, name, value);
+      };
+    },
+    [CONSENT_KEY, storedChoice('accepted')],
+  );
+  await page.goto('/');
+  await expect.poll(() => gtagLoaded(page)).toBe(1);
+  await settings(page).click();
+  await reject(page).click();
+  await expect(page.getByRole('status')).toHaveText("Your choice couldn't be saved in this browser, so analytics stays off.");
+  expect(await gaDisabled(page)).toBe(true);
+  expect(await page.evaluate((key) => localStorage.getItem(key), CONSENT_KEY)).toBeNull();
+  const requests = await trackExternal(page, baseURL);
+  await page.reload();
+  await expect(banner(page)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await gtagLoaded(page)).toBe(0);
+  expect(requests).toEqual([]);
+});
+
+test('a session storage failure does not block withdrawal', async ({ page, baseURL }) => {
+  await trackExternal(page, baseURL);
+  await page.goto('/');
+  await accept(page).click();
+  await expect.poll(() => gtagLoaded(page)).toBe(1);
+  await page.evaluate(() => {
+    sessionStorage.setItem = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+  });
+  await settings(page).click();
+  await Promise.all([page.waitForEvent('load'), reject(page).click()]);
+  expect(await unloadHit(page)).toBeNull();
+  expect(await gtagLoaded(page)).toBe(0);
+  expect(await gaDisabled(page)).toBe(true);
 });
 
 test('Cookie settings can change a rejection to acceptance', async ({ page, baseURL }) => {
@@ -170,10 +250,24 @@ test('withdrawing in one tab stops analytics in the others', async ({ context, p
   const reloaded = other.waitForEvent('load');
   await Promise.all([page.waitForEvent('load'), settings(page).click().then(() => reject(page).click())]);
   await reloaded;
+  expect(await unloadHit(other)).toBeNull();
   expect(await gtagLoaded(other)).toBe(0);
   expect(await gaDisabled(other)).toBe(true);
   await expect(banner(other)).toBeHidden();
   await other.waitForLoadState('networkidle');
+  expect(requests).toEqual([]);
+});
+
+test('rejecting in one tab hides the first-visit banner in the others', async ({ context, page, baseURL }) => {
+  await trackExternal(page, baseURL);
+  await page.goto('/');
+  const other = await context.newPage();
+  const requests = await trackExternal(other, baseURL);
+  await other.goto('/');
+  await expect(banner(other)).toBeVisible();
+  await reject(page).click();
+  await expect(banner(other)).toBeHidden();
+  expect(await gaDisabled(other)).toBe(true);
   expect(requests).toEqual([]);
 });
 
@@ -234,7 +328,9 @@ test('the privacy page covers analytics, cookies, legal basis, retention, rights
     "as a data processor under Google's data processing terms",
     'outside the European Economic Area, including the United States, under the EU-U.S. Data Privacy Framework',
     'See how Google uses data.',
-    'linked to cookies or other identifiers for 2 months',
+    'linked to cookies or other identifiers for 2 months, counted from your most recent visit',
+    'note that value before you reject analytics cookies',
+    "doesn't affect the lawfulness of processing before you withdrew it",
     'Rejecting deletes the analytics cookies',
     'right to lodge a complaint with a data protection supervisory authority',
     "open an issue on GitHub. Don't post personal information",
@@ -245,6 +341,18 @@ test('the privacy page covers analytics, cookies, legal basis, retention, rights
 });
 
 for (const mode of ['light', 'dark'] as const) {
+  test(`the banner reopened from Cookie settings has no WCAG 2.2 A/AA violations in ${mode} mode`, async ({ page, baseURL }) => {
+    await trackExternal(page, baseURL);
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, mode]);
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [CONSENT_KEY, storedChoice('rejected')]);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+    await settings(page).click();
+    await expect(banner(page)).toContainText('Current choice: rejected.');
+    const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   for (const state of ['open', 'dismissed'] as const) {
     for (const path of ['/', '/privacy/']) {
       test(`${path} with the banner ${state} has no WCAG 2.2 A/AA violations in ${mode} mode`, async ({ page, baseURL }) => {
