@@ -9,7 +9,7 @@ export async function getProjects(): Promise<Project[]> {
   for (const field of ['repo', 'order'] as const) {
     const seen = new Map<unknown, string>();
     for (const entry of entries) {
-      const value = entry.data[field];
+      const value = field === 'repo' ? entry.data.repo.toLowerCase() : entry.data.order;
       const other = seen.get(value);
       if (other) failures.push(`projects → ${entry.id}: ${field} ${JSON.stringify(value)} duplicates ${other}`);
       else seen.set(value, entry.id);

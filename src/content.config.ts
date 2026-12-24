@@ -1,8 +1,9 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import paths from './site-paths.json';
 
-const PAGES_ORIGIN = 'https://toddysm.github.io/';
+const PAGES_HOST = new URL(paths.origin).hostname;
 const httpsUrl = z.url({ protocol: /^https$/ });
 
 // One JSON file per featured project. Tests point the loader at fixture entries.
@@ -25,19 +26,35 @@ const projects = defineCollection({
     })
     .superRefine((entry, context) => {
       const repoName = entry.repo.split('/')[1];
-      const expectedPagesUrl = `${PAGES_ORIGIN}${repoName}/`;
+      const expectedPagesUrl = `${paths.origin}/${repoName}/`;
+      // URLs are already validated, so parsing can't throw; parsing normalizes case and default ports.
+      const onPagesHost = (value: string) => new URL(value).hostname === PAGES_HOST;
+      const onProjectSite = (value: string) =>
+        onPagesHost(value) && new URL(value).pathname.split('/')[1].toLowerCase() === repoName.toLowerCase();
       if (entry.pagesLive && !entry.pagesUrl) {
         context.addIssue({ code: 'custom', path: ['pagesUrl'], message: 'is required when pagesLive is true' });
       }
-      if (entry.pagesUrl && entry.pagesUrl !== expectedPagesUrl) {
+      if (entry.pagesUrl && new URL(entry.pagesUrl).href !== expectedPagesUrl) {
         context.addIssue({ code: 'custom', path: ['pagesUrl'], message: `must be ${expectedPagesUrl}` });
       }
-      if (entry.docsFallbackUrl.startsWith(PAGES_ORIGIN)) {
+      if (onPagesHost(entry.docsFallbackUrl)) {
         context.addIssue({
           code: 'custom',
           path: ['docsFallbackUrl'],
-          message: `must not point to ${PAGES_ORIGIN}; use pagesUrl with pagesLive once the project site is live`,
+          message: `must not point to ${PAGES_HOST}; use pagesUrl with pagesLive once the project site is live`,
         });
+      }
+      if (!entry.pagesLive) {
+        for (const field of ['contributeUrl', 'newsUrl', 'guidesUrl'] as const) {
+          const value = entry[field];
+          if (value && onProjectSite(value)) {
+            context.addIssue({
+              code: 'custom',
+              path: [field],
+              message: `must not point to the unpublished project site ${expectedPagesUrl} until pagesLive is true`,
+            });
+          }
+        }
       }
     }),
 });

@@ -1,11 +1,24 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { readProjects, type ProjectEntry } from '../../scripts/lib/dist-checks.mjs';
 
-const projectsDir = resolve(import.meta.dirname, '..', '..', 'src', 'content', 'projects');
-const projects = readdirSync(projectsDir)
-  .map((name) => JSON.parse(readFileSync(join(projectsDir, name), 'utf8')))
-  .sort((a, b) => a.order - b.order);
+const root = resolve(import.meta.dirname, '..', '..');
+const paths = JSON.parse(readFileSync(resolve(root, 'src', 'site-paths.json'), 'utf8')) as { origin: string };
+
+type Project = ProjectEntry & {
+  name: string;
+  description: string;
+  order: number;
+  docsFallbackUrl: string;
+  contributeUrl: string;
+  pagesUrl?: string;
+  newsUrl?: string;
+  guidesUrl?: string;
+};
+const projects = (readProjects(resolve(root, 'src', 'content', 'projects')) as Project[]).sort(
+  (a, b) => a.order - b.order,
+);
 
 test('renders one card per project entry, in order, with working links', async ({ page }) => {
   await page.goto('/');
@@ -18,7 +31,7 @@ test('renders one card per project entry, in order, with working links', async (
     const card = page.locator(`article[data-project="${project.repo}"]`);
     await expect(card.getByRole('heading', { level: 3 })).toHaveText(project.name);
     await expect(card).toContainText(project.description);
-    const docs = project.pagesLive ? project.pagesUrl : project.docsFallbackUrl;
+    const docs = project.pagesLive && project.pagesUrl ? project.pagesUrl : project.docsFallbackUrl;
     await expect(card.getByRole('link', { name: `Repository for ${project.name}` })).toHaveAttribute(
       'href',
       `https://github.com/${project.repo}`,
@@ -30,12 +43,18 @@ test('renders one card per project entry, in order, with working links', async (
   }
 });
 
-test('no card links to a project site that is not live yet', async ({ page }) => {
+test('no card links to a project site that is not live yet', async ({ page, baseURL }) => {
   await page.goto('/');
+  const siteOrigins = [paths.origin, new URL(baseURL as string).origin];
+  const links = (await page.locator('a[href]').evaluateAll((anchors) => anchors.map((anchor) => (anchor as HTMLAnchorElement).href))).map(
+    (href) => new URL(href),
+  );
   for (const project of projects.filter((entry) => !entry.pagesLive)) {
-    const name = project.repo.split('/')[1];
-    const links = await page.locator('a[href]').evaluateAll((anchors) => anchors.map((anchor) => (anchor as HTMLAnchorElement).href));
-    expect(links.filter((href) => new URL(href).pathname.startsWith(`/${name}`))).toEqual([]);
+    const name = project.repo.split('/')[1].toLowerCase();
+    const onProjectSite = links.filter(
+      (url) => siteOrigins.includes(url.origin) && url.pathname.split('/')[1].toLowerCase() === name,
+    );
+    expect(onProjectSite.map((url) => url.href)).toEqual([]);
   }
 });
 
@@ -64,7 +83,7 @@ test('every link and button on the page is reachable by keyboard', async ({ page
     .locator('a[href], button')
     .evaluateAll((elements) =>
       elements
-        .filter((element) => getComputedStyle(element).display !== 'none')
+        .filter((element) => element.checkVisibility({ visibilityProperty: true }) || element.matches('.sr-only'))
         .map((element, index) => {
           element.setAttribute('data-kb', String(index));
           return String(index);

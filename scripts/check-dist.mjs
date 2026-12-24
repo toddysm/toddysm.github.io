@@ -7,9 +7,10 @@ const MAX_INLINE_SCRIPT_BYTES = 2048;
 const FRAMEWORK_MARKERS = ['react-dom', 'preact', 'svelte', 'vue', 'solid-js'];
 
 const root = resolve(import.meta.dirname, '..');
-const dist = join(root, 'dist');
-const { reserved } = JSON.parse(readFileSync(join(root, 'src', 'site-paths.json'), 'utf8'));
-const projects = readProjects(join(root, 'src', 'content', 'projects'));
+// Usage: node scripts/check-dist.mjs [outDir]. PORTFOLIO_PROJECTS_DIR selects other project entries, as in the content tests.
+const dist = resolve(process.argv[2] ?? join(root, 'dist'));
+const { origin, pages, reserved } = JSON.parse(readFileSync(join(root, 'src', 'site-paths.json'), 'utf8'));
+const projects = readProjects(process.env.PORTFOLIO_PROJECTS_DIR ?? join(root, 'src', 'content', 'projects'));
 const files = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -21,8 +22,9 @@ const walk = (dir) => {
 walk(dist);
 
 const failures = [...checkTopLevel(readdirSync(dist), { reserved, projects })];
-for (const sitemap of readdirSync(dist).filter((name) => /^sitemap.*\.xml$/.test(name))) {
-  failures.push(...checkSitemap(readFileSync(join(dist, sitemap), 'utf8'), { reserved }));
+const sitemapFiles = readdirSync(dist).filter((name) => /^sitemap.*\.xml$/.test(name));
+for (const sitemap of sitemapFiles) {
+  failures.push(...checkSitemap(readFileSync(join(dist, sitemap), 'utf8'), { origin, pages, sitemapFiles }));
 }
 const scripts = files.filter((file) => /\.(?:m?js|cjs)$/.test(file));
 if (scripts.length > 0) {
@@ -33,7 +35,7 @@ for (const file of files.filter((path) => path.endsWith('.html'))) {
   const html = readFileSync(file, 'utf8');
   const name = relative(dist, file);
   if (html.includes('<astro-island')) failures.push(`${name}: hydrates an Astro island`);
-  failures.push(...checkUnpublishedLinks(html, name, projects));
+  failures.push(...checkUnpublishedLinks(html, name, projects, { origin }));
   const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   for (const [, attributes, body] of inline) {
     if (/\bsrc=/.test(attributes)) failures.push(`${name}: loads an external script`);

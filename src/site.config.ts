@@ -1,5 +1,7 @@
 import type { NavLink, SiteLogo } from '@toddysm/site-theme';
 
+const personalSite = { label: 'toddysm.com', href: 'https://www.toddysm.com' };
+
 export const site = {
   title: 'toddysm',
   description: 'Open source projects by Toddy Mladenov.',
@@ -13,9 +15,9 @@ export const site = {
   ],
   nav: [
     { label: 'Projects', href: '#projects' },
-    { label: 'About', href: 'https://www.toddysm.com' },
+    { label: 'About', href: personalSite.href },
   ] satisfies NavLink[],
-  personalSite: { label: 'toddysm.com', href: 'https://www.toddysm.com' },
+  personalSite,
   profiles: [
     { label: 'GitHub', href: 'https://github.com/toddysm' },
     { label: 'LinkedIn', href: 'https://www.linkedin.com/in/toddysm/' },

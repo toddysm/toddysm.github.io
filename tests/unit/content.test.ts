@@ -1,11 +1,12 @@
 // Builds the portfolio against fixture project entries to prove the content contract.
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '..', '..');
+const realEntries = readdirSync(join(root, 'src', 'content', 'projects')).filter((name) => name.endsWith('.json')).length;
 const work = mkdtempSync(join(tmpdir(), 'portfolio-content-'));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
@@ -16,16 +17,20 @@ function build(edit: (dir: string) => void) {
   cpSync(join(root, 'src', 'content', 'projects'), projects, { recursive: true });
   edit(projects);
   const outDir = join(work, `dist-${run}`);
+  const env = { ...process.env, PORTFOLIO_PROJECTS_DIR: projects, PORTFOLIO_CACHE_DIR: join(work, `cache-${run}`) };
+  // spawnSync blocks vitest's own timeout, so each child gets its own.
+  const options = { cwd: root, encoding: 'utf8' as const, env, timeout: 100_000 };
   const result = spawnSync(
     process.execPath,
     [join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build', '--force', '--outDir', outDir],
-    {
-      cwd: root,
-      encoding: 'utf8',
-      env: { ...process.env, PORTFOLIO_PROJECTS_DIR: projects, PORTFOLIO_CACHE_DIR: join(work, `cache-${run}`) },
-    },
+    options,
   );
-  return { status: result.status, output: `${result.stdout}\n${result.stderr}`, outDir };
+  const output = `${result.stdout}\n${result.stderr}\n${result.error ?? ''}${result.signal ? ` (signal ${result.signal})` : ''}`;
+  const checkDist = () => {
+    const check = spawnSync(process.execPath, [join(root, 'scripts', 'check-dist.mjs'), outDir], options);
+    return { status: check.status, output: `${check.stdout}\n${check.stderr}\n${check.error ?? ''}` };
+  };
+  return { status: result.status, output, outDir, checkDist };
 }
 
 const write = (dir: string, name: string, entry: object) =>
@@ -41,13 +46,13 @@ describe('project content entries', { timeout: 120_000 }, () => {
         description: 'A fixture project.',
         docsFallbackUrl: 'https://github.com/toddysm/example#readme',
         contributeUrl: 'https://github.com/toddysm/example/contribute',
-        order: 4,
+        order: 999,
         newsUrl: 'https://github.com/toddysm/example/releases',
       }),
     );
     expect(status, output).toBe(0);
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
-    expect(html.match(/data-project="/g)).toHaveLength(4);
+    expect(html.match(/data-project="/g)).toHaveLength(realEntries + 1);
     expect(html).toContain('data-project="toddysm/example"');
     expect(html).toContain('href="https://github.com/toddysm/example/releases"');
   });
@@ -76,9 +81,48 @@ describe('project content entries', { timeout: 120_000 }, () => {
     expect(output).toMatch(/copy: repo "toddysm\/regshape" duplicates regshape|regshape: repo "toddysm\/regshape" duplicates copy/);
   });
 
+  it('fails the build for a duplicate order, naming both entries', () => {
+    const { status, output } = build((dir) => write(dir, 'copy', { ...read(dir, 'regshape'), pagesUrl: undefined, repo: 'toddysm/copy', order: 1 }));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/copy: order 1 duplicates regshape|regshape: order 1 duplicates copy/);
+  });
+
+  it('fails the build for a duplicate repository in different letter case', () => {
+    const { status, output } = build((dir) => write(dir, 'copy', { ...read(dir, 'regshape'), pagesUrl: undefined, repo: 'TODDYSM/RegShape', order: 998 }));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/repo "toddysm\/regshape" duplicates/);
+  });
+
+  it('fails the build when news would link to an unpublished project site', () => {
+    const { status, output } = build((dir) =>
+      write(dir, 'regshape', { ...read(dir, 'regshape'), newsUrl: 'https://toddysm.github.io:443/RegShape/news/' }),
+    );
+    expect(status).not.toBe(0);
+    expect(output).toContain('regshape');
+    expect(output).toContain('newsUrl');
+  });
+
+  it('path guard fails a build that emits a top-level path named after a featured repository', () => {
+    // `_astro/` is always emitted, so a featured repository with that name collides with it.
+    const { status, output, checkDist } = build((dir) =>
+      write(dir, 'collision', {
+        repo: 'toddysm/_astro',
+        name: 'Collision',
+        description: 'A fixture whose repository name matches a portfolio path.',
+        docsFallbackUrl: 'https://github.com/toddysm/_astro#readme',
+        contributeUrl: 'https://github.com/toddysm/_astro/contribute',
+        order: 997,
+      }),
+    );
+    expect(status, output).toBe(0);
+    const check = checkDist();
+    expect(check.status).not.toBe(0);
+    expect(check.output).toContain('/_astro is named after featured repository toddysm/_astro');
+  });
+
   it('fails the build when a card would link to an unpublished project site', () => {
     const { status, output } = build((dir) =>
-      write(dir, 'regshape', { ...read(dir, 'regshape'), docsFallbackUrl: 'https://toddysm.github.io/regshape/' }),
+      write(dir, 'regshape', { ...read(dir, 'regshape'), docsFallbackUrl: 'https://toddysm.github.io:443/regshape/' }),
     );
     expect(status).not.toBe(0);
     expect(output).toContain('regshape');

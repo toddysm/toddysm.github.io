@@ -1,5 +1,7 @@
 {
-  "comment": "Top-level paths the portfolio may publish. Everything else under / belongs to project sites (/<repo>/).",
+  "comment": "The portfolio's origin, its pages and the top-level paths it may publish. Everything else under / belongs to project sites (/<repo>/).",
+  "origin": "https://toddysm.github.io",
+  "pages": ["/", "/privacy/"],
   "reserved": [
     "_astro",
     "privacy",
