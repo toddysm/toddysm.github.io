@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '..', '..');
@@ -17,7 +18,14 @@ function build(edit: (dir: string) => void) {
   cpSync(join(root, 'src', 'content', 'projects'), projects, { recursive: true });
   edit(projects);
   const outDir = join(work, `dist-${run}`);
-  const env = { ...process.env, PORTFOLIO_PROJECTS_DIR: projects, PORTFOLIO_CACHE_DIR: join(work, `cache-${run}`) };
+  // Color off and codes stripped, so assertions on error text don't depend on the terminal.
+  const env = {
+    ...process.env,
+    NO_COLOR: '1',
+    FORCE_COLOR: '0',
+    PORTFOLIO_PROJECTS_DIR: projects,
+    PORTFOLIO_CACHE_DIR: join(work, `cache-${run}`),
+  };
   // spawnSync blocks vitest's own timeout, so each child gets its own.
   const options = { cwd: root, encoding: 'utf8' as const, env, timeout: 100_000 };
   const result = spawnSync(
@@ -25,10 +33,12 @@ function build(edit: (dir: string) => void) {
     [join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build', '--force', '--outDir', outDir],
     options,
   );
-  const output = `${result.stdout}\n${result.stderr}\n${result.error ?? ''}${result.signal ? ` (signal ${result.signal})` : ''}`;
+  const output = stripVTControlCharacters(
+    `${result.stdout}\n${result.stderr}\n${result.error ?? ''}${result.signal ? ` (signal ${result.signal})` : ''}`,
+  );
   const checkDist = () => {
     const check = spawnSync(process.execPath, [join(root, 'scripts', 'check-dist.mjs'), outDir], options);
-    return { status: check.status, output: `${check.stdout}\n${check.stderr}\n${check.error ?? ''}` };
+    return { status: check.status, output: stripVTControlCharacters(`${check.stdout}\n${check.stderr}\n${check.error ?? ''}`) };
   };
   return { status: result.status, output, outDir, checkDist };
 }
