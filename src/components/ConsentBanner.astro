@@ -157,9 +157,12 @@ const button = 'rounded-md border border-border bg-bg px-4 py-2 font-medium text
     banner.querySelector('h2').focus();
   });
   addEventListener('DOMContentLoaded', () => {
-    const message = sessionStorage.getItem(note);
+    let message = null;
+    try {
+      message = sessionStorage.getItem(note);
+      sessionStorage.removeItem(note);
+    } catch {}
     if (!message) return;
-    sessionStorage.removeItem(note);
     document.querySelector('footer [data-consent-settings]').focus();
     setTimeout(() => (status.textContent = message), 100);
   });

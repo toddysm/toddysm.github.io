@@ -11,15 +11,13 @@ const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag
 const GTAG = `https://www.googletagmanager.com/gtag/js?id=${ID}`;
 const ALL_DENIED = { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
 
-// Like gtag.js, the stub sends a final hit while the page unloads unless GA is disabled. Requests made
-// during unload can escape page.route, so the stub also records the hit in localStorage, which survives
-// the reload.
+// Like gtag.js, the stub would send a final hit while the page unloads unless GA is disabled. Requests
+// made during unload can escape page.route, so instead of a real beacon it records the hit in
+// localStorage, which survives the reload and never leaves the browser.
 const UNLOAD_HIT = '__gaUnloadHit';
 const GTAG_STUB = `window.__gtagLoaded = (window.__gtagLoaded || 0) + 1;
 addEventListener('pagehide', () => {
-  if (window['ga-disable-${ID}'] === true) return;
-  localStorage.setItem('${UNLOAD_HIT}', '1');
-  navigator.sendBeacon('https://www.google-analytics.com/g/collect?v=2&tid=${ID}&en=user_engagement');
+  if (window['ga-disable-${ID}'] !== true) localStorage.setItem('${UNLOAD_HIT}', '1');
 });`;
 const unloadHit = (page: Page) => page.evaluate((key) => localStorage.getItem(key), UNLOAD_HIT);
 
@@ -210,11 +208,21 @@ test('a session storage failure does not block withdrawal', async ({ page, baseU
   await page.goto('/');
   await accept(page).click();
   await expect.poll(() => gtagLoaded(page)).toBe(1);
-  await page.evaluate(() => {
-    sessionStorage.setItem = () => {
-      throw new DOMException('blocked', 'SecurityError');
+  // Assigning sessionStorage.setItem would only store an item named "setItem", so patch the prototype.
+  const blocked = await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name: string, value: string) {
+      if (this === sessionStorage) throw new DOMException('blocked', 'SecurityError');
+      return setItem.call(this, name, value);
     };
+    try {
+      sessionStorage.setItem('probe', '1');
+      return false;
+    } catch {
+      return true;
+    }
   });
+  expect(blocked).toBe(true);
   await settings(page).click();
   await Promise.all([page.waitForEvent('load'), reject(page).click()]);
   expect(await unloadHit(page)).toBeNull();
@@ -328,7 +336,7 @@ test('the privacy page covers analytics, cookies, legal basis, retention, rights
     "as a data processor under Google's data processing terms",
     'outside the European Economic Area, including the United States, under the EU-U.S. Data Privacy Framework',
     'See how Google uses data.',
-    'linked to cookies or other identifiers for 2 months, counted from your most recent visit',
+    "keeps event-level data for 2 months after it's collected, and user-level data linked to cookies or other identifiers for 2 months after your most recent visit",
     'note that value before you reject analytics cookies',
     "doesn't affect the lawfulness of processing before you withdrew it",
     'Rejecting deletes the analytics cookies',
