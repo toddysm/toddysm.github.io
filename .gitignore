@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-e2e-analytics/
 .astro/
 packages/site-theme/dist/
 test-results/

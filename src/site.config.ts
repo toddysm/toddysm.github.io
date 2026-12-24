@@ -18,6 +18,9 @@ export const site = {
     { label: 'About', href: personalSite.href },
   ] satisfies NavLink[],
   personalSite,
+  operator: 'Toddy Mladenov',
+  // Must match the data retention setting of the GA4 property.
+  analyticsRetention: '2 months',
   profiles: [
     { label: 'GitHub', href: 'https://github.com/toddysm' },
     { label: 'LinkedIn', href: 'https://www.linkedin.com/in/toddysm/' },

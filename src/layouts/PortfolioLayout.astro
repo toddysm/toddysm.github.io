@@ -1,6 +1,9 @@
 ---
-// Wraps the shared theme layout with the portfolio's title, logo, icons, navigation and footer.
+// Wraps the shared theme layout with the portfolio's title, logo, icons, navigation, footer and,
+// when PUBLIC_GA4_ID is set, the analytics consent banner. The theme itself has no analytics.
 import SiteLayout from '@toddysm/site-theme/SiteLayout.astro';
+import ConsentBanner from '../components/ConsentBanner.astro';
+import { readAnalyticsConfig } from '../lib/analytics-config.mjs';
 import { site } from '../site.config';
 import '../styles/global.css';
 
@@ -11,6 +14,7 @@ interface Props {
 
 const { pageTitle, description = site.description } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const analytics = readAnalyticsConfig();
 ---
 
 <SiteLayout title={site.title} pageTitle={pageTitle} description={description} logo={site.logo} nav={site.nav}>
@@ -18,9 +22,18 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="canonical" href={canonical} />
     {site.icons.map((icon) => <link rel={icon.rel} href={icon.href} sizes={icon.sizes} type={icon.type} />)}
   </Fragment>
+  {analytics.enabled && <ConsentBanner slot="before-header" id={analytics.id} />}
   <slot />
   <Fragment slot="footer">
     <p>© Toddy Mladenov</p>
+    <a href="/privacy/">Privacy</a>
+    {
+      analytics.enabled && (
+        <a href="/privacy/#cookie-settings" data-consent-settings>
+          Cookie settings
+        </a>
+      )
+    }
     <a href="https://github.com/toddysm/toddysm.github.io">Site source</a>
   </Fragment>
 </SiteLayout>
