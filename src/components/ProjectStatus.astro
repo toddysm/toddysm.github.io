@@ -1,0 +1,54 @@
+---
+import { formatDate, type ProjectStatus } from '../lib/github-status';
+
+interface Props {
+  status: ProjectStatus;
+  name: string;
+}
+
+const { status, name } = Astro.props;
+const counts = [
+  { label: 'Open issues', value: status.openIssues },
+  { label: 'Open pull requests', value: status.openPullRequests },
+  { label: 'Contributors', value: status.contributors },
+];
+---
+
+<dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" aria-label={`${name} GitHub status`} data-status>
+  {
+    counts.map(({ label, value }) => (
+      <>
+        <dt class="text-muted">{label}</dt>
+        <dd data-value={value.ok ? String(value.value) : undefined} data-unavailable={value.ok ? undefined : ''}>
+          {value.ok ? value.value.toLocaleString('en-US') : 'Unavailable'}
+        </dd>
+      </>
+    ))
+  }
+  <dt class="text-muted">Latest release</dt>
+  {
+    !status.latestRelease.ok ? (
+      <dd data-unavailable>Unavailable</dd>
+    ) : status.latestRelease.value === null ? (
+      <dd data-no-release>No release yet</dd>
+    ) : (
+      <dd>
+        <a href={status.latestRelease.value.url}>{status.latestRelease.value.name}</a>
+        {' '}
+        <span class="text-muted">
+          (<time datetime={status.latestRelease.value.publishedAt}>{formatDate(status.latestRelease.value.publishedAt)}</time>)
+        </span>
+      </dd>
+    )
+  }
+  <dt class="text-muted">Last commit</dt>
+  {
+    status.lastCommit.ok ? (
+      <dd>
+        <time datetime={status.lastCommit.value}>{formatDate(status.lastCommit.value)}</time>
+      </dd>
+    ) : (
+      <dd data-unavailable>Unavailable</dd>
+    )
+  }
+</dl>

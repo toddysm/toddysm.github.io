@@ -11,8 +11,8 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${port}` },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    // Always test a fresh production build, never a stale server.
-    command: `npm run build && npm run preview -- --port ${port}`,
+    // Always test a fresh production build, never a stale server; GitHub status comes from a local mock.
+    command: `node scripts/e2e-server.mjs ${port}`,
     url: `http://localhost:${port}/`,
     reuseExistingServer: false,
     timeout: 120_000,

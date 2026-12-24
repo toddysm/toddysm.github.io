@@ -1,10 +1,13 @@
 ---
 import ProjectCard from '../components/ProjectCard.astro';
+import ProjectStatus from '../components/ProjectStatus.astro';
+import { fetchAllStatuses, formatDateTime } from '../lib/github-status';
 import PortfolioLayout from '../layouts/PortfolioLayout.astro';
 import { getProjects } from '../lib/projects';
 import { site } from '../site.config';
 
 const projects = await getProjects();
+const { fetchedAt, statuses } = await fetchAllStatuses(projects.map((project) => project.repo));
 ---
 
 <PortfolioLayout>
@@ -17,8 +20,17 @@ const projects = await getProjects();
   </section>
   <section id="projects" aria-labelledby="projects-heading" class="mt-12">
     <h2 id="projects-heading" class="text-2xl font-semibold">Projects</h2>
+    <p class="mt-2 text-sm text-muted" data-status-updated>
+      GitHub status updated <time datetime={fetchedAt.toISOString()}>{formatDateTime(fetchedAt)}</time>
+    </p>
     <div class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {projects.map((project) => <ProjectCard project={project} />)}
+      {
+        projects.map((project) => (
+          <ProjectCard project={project}>
+            <ProjectStatus slot="status" status={statuses.get(project.repo)!} name={project.name} />
+          </ProjectCard>
+        ))
+      }
     </div>
   </section>
   <section id="elsewhere" aria-labelledby="elsewhere-heading" class="mt-12">

@@ -110,3 +110,20 @@ test('has page metadata and a sitemap and robots.txt that list only portfolio pa
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
   expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc)).toEqual(['https://toddysm.github.io/']);
 });
+
+test('shows GitHub status on every card and when it was last updated', async ({ page }) => {
+  // Built against tests/fixtures/github-api-mock.mjs (see scripts/e2e-server.mjs).
+  await page.goto('/');
+  const status = (repo: string) => page.locator(`article[data-project="${repo}"] dl[data-status]`);
+  for (const project of projects) {
+    const list = status(project.repo);
+    await expect(list).toHaveAccessibleName(`${project.name} GitHub status`);
+    await expect(list.locator('dt')).toHaveText(['Open issues', 'Open pull requests', 'Contributors', 'Latest release', 'Last commit']);
+  }
+  await expect(status('toddysm/regshape').locator('dd')).toHaveText(['8', '3', '5', /v0\.4\.0\s*\(Nov 2, 2026\)/, 'Dec 20, 2026']);
+  await expect(status('toddysm/custos').locator('dd').nth(3)).toHaveText('No release yet');
+  await expect(status('toddysm/regtrellis').locator('dd')).toHaveText(Array(5).fill('Unavailable'));
+  const updated = page.locator('[data-status-updated] time');
+  await expect(updated).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  await expect(updated).toHaveText(/ UTC$/);
+});
