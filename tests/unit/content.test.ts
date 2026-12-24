@@ -57,6 +57,8 @@ describe('project content entries', { timeout: 120_000 }, () => {
         docsFallbackUrl: 'https://github.com/toddysm/example#readme',
         contributeUrl: 'https://github.com/toddysm/example/contribute',
         order: 999,
+        // pagesLive defaults to false, so the card must use the fallback docs, not pagesUrl.
+        pagesUrl: 'https://toddysm.github.io/example/',
         newsUrl: 'https://github.com/toddysm/example/releases',
       }),
     );
@@ -67,6 +69,8 @@ describe('project content entries', { timeout: 120_000 }, () => {
     expect(html.match(/data-project="/g)).toHaveLength(realEntries + 1);
     expect(html).toContain('data-project="toddysm/example"');
     expect(html).toContain('href="https://github.com/toddysm/example/releases"');
+    expect(html).toContain('href="https://github.com/toddysm/example#readme"');
+    expect(html).not.toContain('toddysm.github.io/example/');
   });
 
   it('fails the build for a missing field, naming the entry and field', () => {
@@ -145,7 +149,7 @@ describe('project content entries', { timeout: 120_000 }, () => {
 
   it('fails the build when a card would link to an unpublished project site', () => {
     const { status, output } = build((dir) =>
-      write(dir, 'regshape', { ...read(dir, 'regshape'), docsFallbackUrl: 'https://toddysm.github.io:443/regshape/' }),
+      write(dir, 'regshape', { ...read(dir, 'regshape'), pagesLive: false, docsFallbackUrl: 'https://toddysm.github.io:443/regshape/' }),
     );
     expect(status).not.toBe(0);
     expect(output).toContain('regshape');

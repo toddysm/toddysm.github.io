@@ -44,12 +44,14 @@ test('renders one card per project entry, in order, with working links', async (
 });
 
 test('no card links to a project site that is not live yet', async ({ page, baseURL }) => {
+  const unpublished = projects.filter((entry) => !entry.pagesLive);
+  test.skip(unpublished.length === 0, 'every project entry is marked pagesLive; the content tests cover unpublished entries');
   await page.goto('/');
   const siteOrigins = [paths.origin, new URL(baseURL as string).origin];
   const links = (await page.locator('a[href]').evaluateAll((anchors) => anchors.map((anchor) => (anchor as HTMLAnchorElement).href))).map(
     (href) => new URL(href),
   );
-  for (const project of projects.filter((entry) => !entry.pagesLive)) {
+  for (const project of unpublished) {
     const name = project.repo.split('/')[1].toLowerCase();
     const onProjectSite = links.filter(
       (url) => siteOrigins.includes(url.origin) && url.pathname.split('/')[1].toLowerCase() === name,
