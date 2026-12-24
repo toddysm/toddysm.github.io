@@ -104,20 +104,20 @@ describe('project content entries', { timeout: 120_000 }, () => {
   });
 
   it('fails the build for a duplicate order, naming both entries', () => {
-    const { status, output } = build((dir) => write(dir, 'copy', { ...read(dir, 'regshape'), pagesUrl: undefined, repo: 'toddysm/copy', order: 1 }));
+    const { status, output } = build((dir) => write(dir, 'copy', { ...read(dir, 'regshape'), pagesUrl: undefined, pagesLive: false, repo: 'toddysm/copy', order: 1 }));
     expect(status).not.toBe(0);
     expect(output).toMatch(/copy: order 1 duplicates regshape|regshape: order 1 duplicates copy/);
   });
 
   it('fails the build for a duplicate repository in different letter case', () => {
-    const { status, output } = build((dir) => write(dir, 'copy', { ...read(dir, 'regshape'), pagesUrl: undefined, repo: 'TODDYSM/RegShape', order: 998 }));
+    const { status, output } = build((dir) => write(dir, 'copy', { ...read(dir, 'regshape'), pagesUrl: undefined, pagesLive: false, repo: 'TODDYSM/RegShape', order: 998 }));
     expect(status).not.toBe(0);
     expect(output).toMatch(/repo "toddysm\/regshape" duplicates/);
   });
 
   it('fails the build when news would link to an unpublished project site', () => {
     const { status, output } = build((dir) =>
-      write(dir, 'regshape', { ...read(dir, 'regshape'), newsUrl: 'https://toddysm.github.io:443/RegShape/news/' }),
+      write(dir, 'regshape', { ...read(dir, 'regshape'), pagesLive: false, newsUrl: 'https://toddysm.github.io:443/RegShape/news/' }),
     );
     expect(status).not.toBe(0);
     expect(output).toContain('regshape');

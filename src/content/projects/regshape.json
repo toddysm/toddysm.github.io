@@ -6,5 +6,5 @@
   "contributeUrl": "https://github.com/toddysm/regshape/blob/main/CONTRIBUTING.md",
   "order": 1,
   "pagesUrl": "https://toddysm.github.io/regshape/",
-  "pagesLive": false
+  "pagesLive": true
 }
