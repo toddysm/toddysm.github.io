@@ -33,7 +33,8 @@ function build(env: Record<string, string | undefined>) {
     child.stdout.on('data', (chunk) => (output += chunk));
     child.stderr.on('data', (chunk) => (output += chunk));
     const timer = setTimeout(() => child.kill('SIGKILL'), 100_000);
-    child.on('exit', (status) => {
+    // 'close' waits for stdout and stderr to drain; 'exit' can fire first.
+    child.on('close', (status) => {
       clearTimeout(timer);
       let html = '';
       try {
@@ -69,7 +70,8 @@ describe('build-time GitHub status', { timeout: 120_000 }, () => {
       'Open issues': String(OK_DATA.issues),
       'Open pull requests': String(OK_DATA.pulls),
       Contributors: String(OK_DATA.contributors),
-      'Latest release': 'v0.4.0 ( Nov 2, 2026 )',
+      // Includes the visually hidden project context of the release link.
+      'Latest release': 'RegShape release v0.4.0 ( Nov 2, 2026 )',
       'Last commit': 'Dec 20, 2026',
     });
     expect(html).toContain(`href="${OK_DATA.release.html_url}"`);
@@ -80,7 +82,7 @@ describe('build-time GitHub status', { timeout: 120_000 }, () => {
     });
     expect(Object.values(card(html, 'toddysm/regtrellis'))).toEqual(Array(5).fill('Unavailable'));
     expect(output).toContain('[status] toddysm/regtrellis lastCommit unavailable: HTTP 500');
-    expect(html).toMatch(/GitHub status updated <time datetime="\d{4}-\d{2}-\d{2}T[^"]+Z">[^<]+ UTC<\/time>/);
+    expect(html).toMatch(/GitHub status updated\s*<time datetime="\d{4}-\d{2}-\d{2}T[^"]+Z">[^<]+ UTC<\/time>/);
   });
 
   it('builds offline and without a token, with every value unavailable', async () => {
@@ -90,6 +92,7 @@ describe('build-time GitHub status', { timeout: 120_000 }, () => {
     for (const repo of ['toddysm/regshape', 'toddysm/custos', 'toddysm/regtrellis']) {
       expect(Object.values(card(html, repo))).toEqual(Array(5).fill('Unavailable'));
     }
+    expect(html).toMatch(/GitHub status couldn(?:'|&#39;)t be fetched; last checked\s*<time datetime="[^"]+">[^<]+ UTC<\/time>/);
   });
 
   it('sends GITHUB_TOKEN to the API and keeps it out of the logs and the built site', async () => {

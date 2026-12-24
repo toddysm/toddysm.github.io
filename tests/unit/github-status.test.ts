@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchProjectStatus, type ProjectStatus } from '../../src/lib/github-status';
+import { fetchAllStatuses, fetchProjectStatus, mayReceiveToken, type ProjectStatus } from '../../src/lib/github-status';
 
 type Route = (url: URL) => Response | Promise<Response>;
 
@@ -55,10 +55,21 @@ describe('fetchProjectStatus', () => {
     expect(status.latestRelease).toEqual({ ok: true, value: null });
   });
 
-  it.each([403, 429])('marks rate-limited (%i) values unavailable without retrying', async (code) => {
-    const fetch = mockFetch(() => json(code, { message: 'rate limit' }));
+  it.each([
+    [429, {}],
+    [403, { 'x-ratelimit-remaining': '0' }],
+    [403, { 'retry-after': '60' }],
+  ])('marks rate-limited (%i) values unavailable without retrying', async (code, headers) => {
+    const fetch = mockFetch(() => json(code, { message: 'rate limit' }, headers));
     const status = await fetchProjectStatus('o/r', { fetch });
     for (const value of values(status)) expect(value).toEqual({ ok: false, reason: `HTTP ${code} (rate limited)` });
+    expect(fetch).toHaveBeenCalledTimes(5);
+  });
+
+  it('reports a 403 without rate-limit signals as a plain 403, without retrying', async () => {
+    const fetch = mockFetch(() => json(403, { message: 'Resource not accessible' }));
+    const status = await fetchProjectStatus('o/r', { fetch });
+    for (const value of values(status)) expect(value).toEqual({ ok: false, reason: 'HTTP 403' });
     expect(fetch).toHaveBeenCalledTimes(5);
   });
 
@@ -118,6 +129,15 @@ describe('fetchProjectStatus', () => {
     }
   });
 
+  it.each([
+    ['only rel="next"', '<https://api.github.com/x?per_page=1&page=2>; rel="next"'],
+    ['a last page of 0', '<https://api.github.com/x?per_page=1&page=0>; rel="last"'],
+  ])('marks contributors unavailable for a Link header with %s', async (_case, link) => {
+    const fetch = mockFetch((url) => (url.pathname.endsWith('/contributors') ? json(200, [{}], { link }) : ok(url)));
+    const status = await fetchProjectStatus('o/r', { fetch });
+    expect(status.contributors).toEqual({ ok: false, reason: 'unexpected pagination' });
+  });
+
   it('counts a single page of contributors and treats an empty repository as zero contributors', async () => {
     const single = await fetchProjectStatus('o/r', {
       fetch: mockFetch((url) => (url.pathname.endsWith('/contributors') ? json(200, [{}]) : ok(url))),
@@ -145,6 +165,49 @@ describe('fetchProjectStatus', () => {
     await fetchProjectStatus('o/r', { fetch: withoutToken });
     for (const [, init] of withoutToken.mock.calls) {
       expect(init!.headers).not.toHaveProperty('Authorization');
+    }
+  });
+});
+
+describe('mayReceiveToken', () => {
+  it('allows the real API and loopback test servers only', () => {
+    expect(mayReceiveToken('https://api.github.com')).toBe(true);
+    expect(mayReceiveToken('https://api.github.com/')).toBe(true);
+    expect(mayReceiveToken('http://127.0.0.1:4323')).toBe(true);
+    expect(mayReceiveToken('http://localhost:4323')).toBe(true);
+    expect(mayReceiveToken('https://example.com')).toBe(false);
+    expect(mayReceiveToken('http://api.github.com')).toBe(false);
+    expect(mayReceiveToken('http://10.0.0.5:8080')).toBe(false);
+  });
+});
+
+describe('fetchAllStatuses', () => {
+  it('fetches once per repository list and reuses the result', async () => {
+    const fetch = mockFetch(ok);
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const first = await fetchAllStatuses(['memo/one', 'memo/two']);
+      const second = await fetchAllStatuses(['memo/one', 'memo/two']);
+      expect(second).toBe(first);
+      expect(fetch).toHaveBeenCalledTimes(10);
+      expect(first.nothingFetched).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not send the token to a host other than the real API or loopback', async () => {
+    const fetch = mockFetch(ok);
+    vi.stubGlobal('fetch', fetch);
+    vi.stubEnv('PORTFOLIO_GITHUB_API', 'https://example.com');
+    vi.stubEnv('GITHUB_TOKEN', 'secret-token');
+    try {
+      await fetchAllStatuses(['untrusted/host']);
+      expect(fetch).toHaveBeenCalled();
+      for (const [, init] of fetch.mock.calls) expect(init!.headers).not.toHaveProperty('Authorization');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
     }
   });
 });

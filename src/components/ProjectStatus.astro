@@ -33,7 +33,9 @@ const counts = [
       <dd data-no-release>No release yet</dd>
     ) : (
       <dd>
-        <a href={status.latestRelease.value.url}>{status.latestRelease.value.name}</a>
+        <a href={status.latestRelease.value.url}>
+          <span class="sr-only">{name} release </span>{status.latestRelease.value.name}
+        </a>
         {' '}
         <span class="text-muted">
           (<time datetime={status.latestRelease.value.publishedAt}>{formatDate(status.latestRelease.value.publishedAt)}</time>)

@@ -36,7 +36,7 @@ interface Response_ {
 class StatusError extends Error {}
 
 const DEFAULT_API = 'https://api.github.com';
-const RATE_LIMITED = new Set([403, 429]);
+const NO_RETRY = new Set([403, 429]);
 
 const unavailable = (reason: string): Value<never> => ({ ok: false, reason });
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -62,7 +62,12 @@ export async function fetchProjectStatus(repo: string, options: StatusOptions = 
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const response = await doFetch(`${apiUrl}${path}`, { headers, signal: AbortSignal.timeout(timeoutMs) });
-        if (RATE_LIMITED.has(response.status)) throw new StatusError(`HTTP ${response.status} (rate limited)`);
+        if (NO_RETRY.has(response.status)) {
+          // GitHub also answers 403 for permission problems; only call it a rate limit when GitHub says so.
+          const limited =
+            response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after');
+          throw new StatusError(`HTTP ${response.status}${limited ? ' (rate limited)' : ''}`);
+        }
         if (response.status >= 500) {
           lastError = `HTTP ${response.status}`;
           continue;
@@ -114,8 +119,13 @@ export async function fetchProjectStatus(repo: string, options: StatusOptions = 
     if (response.status === 204) return 0;
     const body = expectOk(response);
     if (!Array.isArray(body)) throw new StatusError('unexpected response shape');
-    const last = response.headers.get('link')?.match(/[?&]page=(\d+)[^>]*>;\s*rel="last"/);
-    return last ? Number(last[1]) : body.length;
+    const link = response.headers.get('link');
+    // Without pagination the first page is the whole list; with it, only rel="last" gives the total.
+    if (!link) return body.length;
+    const last = link.match(/[?&]page=(\d+)[^>]*>;\s*rel="last"/);
+    const total = last ? Number(last[1]) : NaN;
+    if (!Number.isSafeInteger(total) || total < 1) throw new StatusError('unexpected pagination');
+    return total;
   }
 
   async function latestRelease(): Promise<Release | null> {
@@ -146,16 +156,43 @@ export async function fetchProjectStatus(repo: string, options: StatusOptions = 
   return { openIssues, openPullRequests, contributors: contributorCount, latestRelease: release, lastCommit: commit };
 }
 
+/** The token goes only to the real GitHub API or to a loopback test server, never to another host. */
+export function mayReceiveToken(apiUrl: string): boolean {
+  if (apiUrl.replace(/\/$/, '') === DEFAULT_API) return true;
+  const { protocol, hostname } = new URL(apiUrl);
+  return protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname);
+}
+
+export interface AllStatuses {
+  fetchedAt: Date;
+  statuses: Map<string, ProjectStatus>;
+  /** True when no value at all could be fetched (for example offline or fully rate limited). */
+  nothingFetched: boolean;
+}
+
+// `astro dev` runs page code on every request; reuse one fetch per repository list to respect rate limits.
+const cache = new Map<string, Promise<AllStatuses>>();
+
 /** Status for every project, read from the build environment. GITHUB_TOKEN is optional. */
-export async function fetchAllStatuses(repos: string[]): Promise<{ fetchedAt: Date; statuses: Map<string, ProjectStatus> }> {
-  const options: StatusOptions = {
-    apiUrl: process.env.PORTFOLIO_GITHUB_API || DEFAULT_API,
-    token: process.env.GITHUB_TOKEN || undefined,
-    log: (message) => console.warn(message),
-  };
-  const fetchedAt = new Date();
-  const results = await Promise.all(repos.map((repo) => fetchProjectStatus(repo, options)));
-  return { fetchedAt, statuses: new Map(repos.map((repo, index) => [repo, results[index]])) };
+export function fetchAllStatuses(repos: string[]): Promise<AllStatuses> {
+  const key = repos.join('\n');
+  let pending = cache.get(key);
+  if (!pending) {
+    const apiUrl = process.env.PORTFOLIO_GITHUB_API || DEFAULT_API;
+    const options: StatusOptions = {
+      apiUrl,
+      token: mayReceiveToken(apiUrl) ? process.env.GITHUB_TOKEN || undefined : undefined,
+      log: (message) => console.warn(message),
+    };
+    pending = (async () => {
+      const fetchedAt = new Date();
+      const results = await Promise.all(repos.map((repo) => fetchProjectStatus(repo, options)));
+      const nothingFetched = results.every((status) => Object.values(status).every((value) => !value.ok));
+      return { fetchedAt, statuses: new Map(repos.map((repo, index) => [repo, results[index]])), nothingFetched };
+    })();
+    cache.set(key, pending);
+  }
+  return pending;
 }
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });

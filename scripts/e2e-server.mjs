@@ -12,10 +12,8 @@ const npmCli = process.env.npm_execpath;
 const mock = await startMockApi();
 const env = { ...process.env, PORTFOLIO_GITHUB_API: mock.url };
 delete env.GITHUB_TOKEN;
-const steps = [
-  npmCli ? [process.execPath, [npmCli, 'run', 'build:theme']] : ['npm', ['run', 'build:theme']],
-  [process.execPath, [astro, 'build']],
-];
+// The project's own build script, so browser tests always cover the real production build.
+const steps = [npmCli ? [process.execPath, [npmCli, 'run', 'build']] : ['npm', ['run', 'build']]];
 // Async spawn keeps this process's event loop free, so the mock can answer the build's requests.
 const run = (command, args) =>
   new Promise((done) => {
