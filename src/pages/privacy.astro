@@ -38,8 +38,9 @@ const issues = 'https://github.com/toddysm/toddysm.github.io/issues';
             <ul class="mt-2 list-disc space-y-1 pl-6">
               <li>the pages you view and the page that linked you here</li>
               <li>your approximate location (country and city), derived from your IP address, which Google Analytics 4 doesn't store</li>
-              <li>your device type, operating system, browser and screen size</li>
+              <li>your device type, operating system, browser, browser language and screen size</li>
               <li>when and how long you visit</li>
+              <li>interactions such as scrolling, clicks on links to other sites, file downloads and site search</li>
             </ul>
             <p class="mt-2">Google signals and ad personalization are turned off. No advertising cookies are used.</p>
           </section>
@@ -61,11 +62,19 @@ const issues = 'https://github.com/toddysm/toddysm.github.io/issues';
             <ul class="mt-2 list-disc space-y-1 pl-6">
               <li>The legal basis is your consent. You can withdraw it at any time.</li>
               <li>
-                Google processes the data on this site's behalf, and the data may be transferred to and processed in
-                countries outside the European Economic Area, including the United States. See{' '}
+                Google processes the data on this site's behalf, as a data processor under Google's data processing
+                terms. Google Analytics data sharing with Google is turned off.
+              </li>
+              <li>
+                The data may be transferred to and processed in countries outside the European Economic Area, including
+                the United States, under the EU-U.S. Data Privacy Framework and the European Commission's Standard
+                Contractual Clauses. See{' '}
                 <a href="https://business.safety.google/privacy/">how Google uses data</a>.
               </li>
-              <li>Google Analytics keeps the collected data for {site.analyticsRetention}, then deletes it.</li>
+              <li>
+                Google Analytics keeps event-level data linked to cookies or other identifiers for{' '}
+                {site.analyticsRetention}, then deletes it. Aggregated reports that don't identify you are kept longer.
+              </li>
             </ul>
           </section>
         </>
@@ -102,9 +111,19 @@ const issues = 'https://github.com/toddysm/toddysm.github.io/issues';
         <strong>Don't post personal information in a GitHub issue</strong>; issues are public.
       </p>
       {
+        analytics.enabled && (
+          <p class="mt-2">
+            You have the right to access, correct or delete your data, to restrict or object to its processing, and to
+            data portability. Withdrawing consent doesn't affect processing that happened before. Google Analytics data
+            is pseudonymous, so a request may need the client ID stored in your <code>_ga</code> cookie. You also have the
+            right to lodge a complaint with a data protection supervisory authority.
+          </p>
+        )
+      }
+      {
         analytics.contact && (
           <p class="mt-2">
-            To exercise your data rights, such as access or deletion, contact <a href={analytics.contact.href}>{analytics.contact.label}</a>.
+            To exercise your data rights, contact <a href={analytics.contact.href}>{analytics.contact.label}</a>.
           </p>
         )
       }

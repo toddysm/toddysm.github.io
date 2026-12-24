@@ -25,6 +25,11 @@ describe('readAnalyticsConfig', () => {
     );
   });
 
+  it('treats an https URL containing an @ as a URL, not an email address', () => {
+    const contact = 'https://example.com/privacy?email=privacy@example.com';
+    expect(readAnalyticsConfig({ PUBLIC_GA4_ID: 'G-ABC123XYZ9', PUBLIC_PRIVACY_CONTACT: contact }).contact).toEqual({ href: contact, label: contact });
+  });
+
   it('rejects an ID without a private contact', () => {
     expect(() => readAnalyticsConfig({ PUBLIC_GA4_ID: 'G-ABC123XYZ9' })).toThrow(/PUBLIC_PRIVACY_CONTACT is required/);
   });

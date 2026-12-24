@@ -37,13 +37,13 @@ const documentTitle = pageTitle ? `${pageTitle} · ${title}` : title;
     <slot name="head" />
   </head>
   <body class="flex min-h-screen flex-col bg-bg text-fg antialiased">
-    <slot name="before-header" />
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg"
     >
       Skip to content
     </a>
+    <slot name="before-header" />
     <Header title={title} nav={nav} logo={logo} homeLabel={homeLabel} />
     <main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
       <slot />

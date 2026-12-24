@@ -15,8 +15,9 @@ export function readAnalyticsConfig(env = process.env) {
   const errors = [];
   let contact = null;
   if (rawContact) {
-    if (EMAIL.test(rawContact)) contact = { href: `mailto:${rawContact}`, label: rawContact };
-    else if (URL.canParse(rawContact) && new URL(rawContact).protocol === 'https:') contact = { href: rawContact, label: rawContact };
+    // URLs first: an https URL can contain an @ (for example in a query string).
+    if (URL.canParse(rawContact) && new URL(rawContact).protocol === 'https:') contact = { href: rawContact, label: rawContact };
+    else if (!URL.canParse(rawContact) && EMAIL.test(rawContact)) contact = { href: `mailto:${rawContact}`, label: rawContact };
     else errors.push(`PUBLIC_PRIVACY_CONTACT "${rawContact}" must be an email address or an https:// URL`);
   }
   if (id && !GA4_ID_PATTERN.test(id)) {

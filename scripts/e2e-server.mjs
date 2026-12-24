@@ -6,10 +6,8 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
+import { E2E_GA4_ID, E2E_PRIVACY_CONTACT } from '../tests/fixtures/analytics.mjs';
 import { startMockApi } from '../tests/fixtures/github-api-mock.mjs';
-
-export const E2E_GA4_ID = 'G-E2ETEST123';
-export const E2E_PRIVACY_CONTACT = 'privacy@example.com';
 
 const port = Number(process.argv[2] ?? '4322');
 const root = resolve(import.meta.dirname, '..');
@@ -28,10 +26,12 @@ const run = (command, args, env) =>
     const child = spawn(command, args, { cwd: root, env, stdio: 'inherit', shell: !npmCli && process.platform === 'win32' });
     child.on('exit', (code) => done(code ?? 1));
   });
-// The project's own build script, so browser tests always cover the real production build.
+// The default build runs the project's own build script. The analytics variant reuses the theme it
+// built, builds into its own directory and must pass check-dist with the analytics settings.
 const steps = [
   [...(npmCli ? [process.execPath, [npmCli, 'run', 'build']] : ['npm', ['run', 'build']]), baseEnv],
   [process.execPath, [astro, 'build', '--outDir', analyticsDist], analyticsEnv],
+  [process.execPath, [join(root, 'scripts', 'check-dist.mjs'), analyticsDist], analyticsEnv],
 ];
 for (const [command, args, env] of steps) {
   const code = await run(command, args, env);

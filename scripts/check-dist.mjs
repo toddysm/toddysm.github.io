@@ -7,8 +7,9 @@ import { join, relative, resolve } from 'node:path';
 import { checkSitemap, checkTopLevel, checkUnpublishedLinks, readProjects } from './lib/dist-checks.mjs';
 
 const MAX_THEME_SCRIPT_BYTES = 2048;
-const MAX_CONSENT_SCRIPT_BYTES = 3584;
-const ANALYTICS_MARKERS = ['googletagmanager', 'google-analytics', 'gtag(', 'data-consent', 'Cookie settings'];
+const MAX_CONSENT_SCRIPT_BYTES = 4608;
+const ANALYTICS_MARKERS = ['googletagmanager', 'google-analytics', 'analytics.google.com', 'gtag(', 'data-consent', 'Cookie settings'];
+const TEXT_FILE = /\.(?:html|m?js|cjs|css|xml|txt|json|webmanifest|svg)$/;
 const FRAMEWORK_MARKERS = ['react-dom', 'preact', 'svelte', 'vue', 'solid-js'];
 
 const root = resolve(import.meta.dirname, '..');
@@ -37,16 +38,20 @@ if (scripts.length > 0) {
   failures.push(`Unexpected JavaScript files: ${scripts.map((file) => relative(dist, file)).join(', ')}`);
 }
 
+if (!analyticsEnabled) {
+  for (const file of files.filter((path) => TEXT_FILE.test(path))) {
+    const text = readFileSync(file, 'utf8');
+    for (const marker of ANALYTICS_MARKERS) {
+      if (text.includes(marker)) failures.push(`${relative(dist, file)}: contains "${marker}" although PUBLIC_GA4_ID isn't set`);
+    }
+  }
+}
+
 for (const file of files.filter((path) => path.endsWith('.html'))) {
   const html = readFileSync(file, 'utf8');
   const name = relative(dist, file);
   if (html.includes('<astro-island')) failures.push(`${name}: hydrates an Astro island`);
   failures.push(...checkUnpublishedLinks(html, name, projects, { origin }));
-  if (!analyticsEnabled) {
-    for (const marker of ANALYTICS_MARKERS) {
-      if (html.includes(marker)) failures.push(`${name}: contains "${marker}" although PUBLIC_GA4_ID isn't set`);
-    }
-  }
   const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   for (const [, attributes, body] of inline) {
     if (/\bsrc=/.test(attributes)) failures.push(`${name}: loads an external script`);

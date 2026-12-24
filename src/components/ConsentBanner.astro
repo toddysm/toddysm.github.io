@@ -2,6 +2,9 @@
 // Rendered only when PUBLIC_GA4_ID is set. Google Consent Mode v2 (basic): every consent type
 // defaults to denied and gtag.js isn't requested until the visitor accepts; only analytics_storage
 // is ever granted. The banner sits in the page flow above the header, so it never covers content.
+// The stored choice is re-applied when another tab changes it and when a page returns from the
+// back/forward cache; without a current choice (including an older policy version) the _ga cookies
+// are cleared before asking.
 import { CONSENT_POLICY_VERSION, CONSENT_STORAGE_KEY } from '../lib/consent';
 
 interface Props {
@@ -19,6 +22,7 @@ const button = 'rounded-md border border-border bg-bg px-4 py-2 font-medium text
       May this site use Google Analytics cookies to count visits? Nothing is set unless you accept.{' '}
       <a href="/privacy/">How analytics is used</a>
     </p>
+    <p class="mt-1 text-sm text-muted" data-consent-current></p>
     <div class="mt-3 flex flex-wrap gap-3">
       <button type="button" class={button} data-consent="accept">Accept analytics cookies</button>
       <button type="button" class={button} data-consent="reject">Reject analytics cookies</button>
@@ -29,6 +33,7 @@ const button = 'rounded-md border border-border bg-bg px-4 py-2 font-medium text
 <script is:inline data-consent-script define:vars={{ id, key: CONSENT_STORAGE_KEY, version: CONSENT_POLICY_VERSION }}>
   const banner = document.querySelector('[data-consent-banner]');
   const status = document.querySelector('[data-consent-status]');
+  const note = key + '-note';
   window.dataLayer = window.dataLayer || [];
   function gtag() {
     window.dataLayer.push(arguments);
@@ -60,7 +65,8 @@ const button = 'rounded-md border border-border bg-bg px-4 py-2 font-medium text
     script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
     document.head.append(script);
   };
-  const clearCookies = () => {
+  const stop = () => {
+    window['ga-disable-' + id] = true;
     const parts = location.hostname.split('.');
     for (const cookie of document.cookie.split(';')) {
       const name = cookie.split('=')[0].trim();
@@ -70,29 +76,44 @@ const button = 'rounded-md border border-border bg-bg px-4 py-2 font-medium text
       for (const domain of domains) document.cookie = name + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/' + domain;
     }
   };
-  const apply = (choice) => {
+  // Applies the stored choice. A loaded tag can't be fully stopped in place, so withdrawing reloads the page.
+  const sync = () => {
+    const choice = read();
     if (choice === 'accepted') {
       gtag('consent', 'update', { analytics_storage: 'granted' });
       load();
+      banner.hidden = true;
+    } else if (loaded) {
+      location.reload();
     } else {
-      gtag('consent', 'update', { analytics_storage: 'denied' });
-      window['ga-disable-' + id] = true;
-      clearCookies();
+      if (choice) gtag('consent', 'update', { analytics_storage: 'denied' });
+      stop();
+      if (!choice) banner.hidden = false;
     }
   };
+  sync();
+  addEventListener('storage', (event) => {
+    if (event.key === key || event.key === null) sync();
+  });
+  addEventListener('pageshow', (event) => {
+    if (event.persisted) sync();
+  });
   let returnFocus = null;
-  const stored = read();
-  if (stored) apply(stored);
-  else banner.hidden = false;
+  const done = (choice) => 'Analytics cookies ' + choice + '. Change this any time with Cookie settings at the bottom of the page.';
   banner.addEventListener('click', (event) => {
     const button = event.target.closest('[data-consent]');
     if (!button) return;
     const choice = button.dataset.consent === 'accept' ? 'accepted' : 'rejected';
     save(choice);
-    apply(choice);
+    if (choice === 'rejected' && loaded) {
+      sessionStorage.setItem(note, done(choice));
+      location.reload();
+      return;
+    }
+    sync();
     banner.hidden = true;
-    status.textContent = 'Analytics cookies ' + choice + '. Change this any time with Cookie settings at the bottom of the page.';
-    if (returnFocus) returnFocus.focus();
+    status.textContent = done(choice);
+    (returnFocus || document.getElementById('main')).focus();
     returnFocus = null;
   });
   document.addEventListener('click', (event) => {
@@ -100,7 +121,16 @@ const button = 'rounded-md border border-border bg-bg px-4 py-2 font-medium text
     if (!link) return;
     event.preventDefault();
     returnFocus = link;
+    const choice = read();
+    banner.querySelector('[data-consent-current]').textContent = choice ? 'Current choice: ' + choice + '.' : '';
     banner.hidden = false;
     banner.querySelector('h2').focus();
+  });
+  addEventListener('DOMContentLoaded', () => {
+    const message = sessionStorage.getItem(note);
+    if (!message) return;
+    sessionStorage.removeItem(note);
+    document.querySelector('footer [data-consent-settings]').focus();
+    setTimeout(() => (status.textContent = message), 100);
   });
 </script>
