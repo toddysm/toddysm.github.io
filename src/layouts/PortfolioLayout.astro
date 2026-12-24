@@ -7,17 +7,15 @@ import '../styles/global.css';
 interface Props {
   pageTitle?: string;
   description?: string;
-  /** Pages that aren't real URLs, such as a 404 page, turn this off. */
-  canonical?: boolean;
 }
 
-const { pageTitle, description = site.description, canonical: withCanonical = true } = Astro.props;
+const { pageTitle, description = site.description } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
 <SiteLayout title={site.title} pageTitle={pageTitle} description={description} logo={site.logo} nav={site.nav}>
   <Fragment slot="head">
-    {withCanonical && <link rel="canonical" href={canonical} />}
+    <link rel="canonical" href={canonical} />
     {site.icons.map((icon) => <link rel={icon.rel} href={icon.href} sizes={icon.sizes} type={icon.type} />)}
   </Fragment>
   <slot />

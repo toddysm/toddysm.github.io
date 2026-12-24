@@ -25,16 +25,21 @@ const projects = defineCollection({
       guidesUrl: httpsUrl.optional(),
     })
     .superRefine((entry, context) => {
+      // Field-level issues don't stop this refinement, so values may still be invalid here.
+      // Skip checks on those; their own field issue already names the entry and field.
       const repoName = entry.repo.split('/')[1];
+      if (!repoName) return;
       const expectedPagesUrl = `${paths.origin}/${repoName}/`;
-      // URLs are already validated, so parsing can't throw; parsing normalizes case and default ports.
-      const onPagesHost = (value: string) => new URL(value).hostname === PAGES_HOST;
-      const onProjectSite = (value: string) =>
-        onPagesHost(value) && new URL(value).pathname.split('/')[1].toLowerCase() === repoName.toLowerCase();
+      // Parsing normalizes letter case and default ports.
+      const parse = (value?: string) => (value && URL.canParse(value) ? new URL(value) : undefined);
+      const onPagesHost = (value?: string) => parse(value)?.hostname === PAGES_HOST;
+      const onProjectSite = (value?: string) =>
+        onPagesHost(value) && parse(value)?.pathname.split('/')[1].toLowerCase() === repoName.toLowerCase();
       if (entry.pagesLive && !entry.pagesUrl) {
         context.addIssue({ code: 'custom', path: ['pagesUrl'], message: 'is required when pagesLive is true' });
       }
-      if (entry.pagesUrl && new URL(entry.pagesUrl).href !== expectedPagesUrl) {
+      const pagesUrl = parse(entry.pagesUrl);
+      if (pagesUrl && pagesUrl.href !== expectedPagesUrl) {
         context.addIssue({ code: 'custom', path: ['pagesUrl'], message: `must be ${expectedPagesUrl}` });
       }
       if (onPagesHost(entry.docsFallbackUrl)) {
@@ -46,8 +51,7 @@ const projects = defineCollection({
       }
       if (!entry.pagesLive) {
         for (const field of ['contributeUrl', 'newsUrl', 'guidesUrl'] as const) {
-          const value = entry[field];
-          if (value && onProjectSite(value)) {
+          if (onProjectSite(entry[field])) {
             context.addIssue({
               code: 'custom',
               path: [field],

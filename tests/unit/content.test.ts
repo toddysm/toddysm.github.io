@@ -75,6 +75,16 @@ describe('project content entries', { timeout: 120_000 }, () => {
     expect(output).toContain('docsFallbackUrl');
   });
 
+  it('fails the build for a URL without a scheme, naming the entry and field', () => {
+    const { status, output } = build((dir) =>
+      write(dir, 'regtrellis', { ...read(dir, 'regtrellis'), docsFallbackUrl: 'github.com/toddysm/regtrellis' }),
+    );
+    expect(status).not.toBe(0);
+    expect(output).toContain('regtrellis');
+    expect(output).toContain('docsFallbackUrl: Invalid URL');
+    expect(output).not.toContain('TypeError');
+  });
+
   it('fails the build for a duplicate repository, naming both entries', () => {
     const { status, output } = build((dir) => write(dir, 'copy', { ...read(dir, 'regshape'), order: 9 }));
     expect(status).not.toBe(0);
@@ -103,8 +113,8 @@ describe('project content entries', { timeout: 120_000 }, () => {
   });
 
   it('path guard fails a build that emits a top-level path named after a featured repository', () => {
-    // `_astro/` is always emitted, so a featured repository with that name collides with it.
-    const { status, output, checkDist } = build((dir) =>
+    // The fixture relies on the build emitting `_astro/` (the bundled stylesheet), so a repository with that name collides.
+    const { status, output, outDir, checkDist } = build((dir) =>
       write(dir, 'collision', {
         repo: 'toddysm/_astro',
         name: 'Collision',
@@ -115,6 +125,7 @@ describe('project content entries', { timeout: 120_000 }, () => {
       }),
     );
     expect(status, output).toBe(0);
+    expect(readdirSync(outDir), 'fixture relies on _astro/ being emitted').toContain('_astro');
     const check = checkDist();
     expect(check.status).not.toBe(0);
     expect(check.output).toContain('/_astro is named after featured repository toddysm/_astro');
