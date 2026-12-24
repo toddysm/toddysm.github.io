@@ -1,4 +1,6 @@
-// Installs the packed theme into a minimal Astro site served under /regshape/ and checks its links and assets.
+// Installs the theme into a minimal Astro site served under /regshape/ and checks its links and assets.
+// By default it packs the workspace theme. Set THEME_TARBALL to a tarball path or a release download URL
+// to test that tarball instead, the way project repositories install it.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -26,23 +28,37 @@ const check = (condition, message) => {
   if (!condition) failures.push(message);
 };
 
+const tarball = process.env.THEME_TARBALL?.trim();
+
 try {
-  npm(['run', 'build', '--workspace', '@toddysm/site-theme'], root);
-  const [packed] = JSON.parse(
-    npm(['pack', '--json', '--ignore-scripts', '--pack-destination', work, '--workspace', '@toddysm/site-theme'], root),
-  );
-  const packedFiles = packed.files.map((file) => file.path);
-  check(packedFiles.includes('dist/styles.css'), 'Packed theme is missing dist/styles.css');
-  check(packedFiles.includes('src/SiteLayout.astro'), 'Packed theme is missing src/SiteLayout.astro');
+  let themeSpec;
+  if (tarball && /^https:\/\//.test(tarball)) themeSpec = tarball;
+  else if (tarball) themeSpec = `file:${resolve(tarball)}`;
+  else {
+    npm(['run', 'build', '--workspace', '@toddysm/site-theme'], root);
+    const [packed] = JSON.parse(
+      npm(['pack', '--json', '--ignore-scripts', '--pack-destination', work, '--workspace', '@toddysm/site-theme'], root),
+    );
+    themeSpec = `file:../${packed.filename}`;
+  }
 
   const site = join(work, 'site');
   cpSync(join(root, 'tests', 'consumer-fixture'), site, { recursive: true });
   const astroVersion = JSON.parse(readFileSync(join(root, 'node_modules', 'astro', 'package.json'), 'utf8')).version;
   const manifest = JSON.parse(readFileSync(join(site, 'package.json'), 'utf8'));
-  manifest.dependencies = { '@toddysm/site-theme': `file:../${packed.filename}`, astro: astroVersion };
+  manifest.dependencies = { '@toddysm/site-theme': themeSpec, astro: astroVersion };
   writeFileSync(join(site, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
   npm(['install', '--no-audit', '--no-fund', '--prefer-offline'], site);
+  const installed = join(site, 'node_modules', '@toddysm', 'site-theme');
+  for (const file of ['dist/styles.css', 'src/SiteLayout.astro', 'package.json']) {
+    check(existsSync(join(installed, file)), `Installed theme is missing ${file}`);
+  }
+  if (themeSpec.startsWith('https://')) {
+    const lock = JSON.parse(readFileSync(join(site, 'package-lock.json'), 'utf8')).packages['node_modules/@toddysm/site-theme'];
+    check(lock?.resolved === themeSpec, `Lockfile resolved ${lock?.resolved} instead of ${themeSpec}`);
+    check(/^sha512-/.test(lock?.integrity ?? ''), 'Lockfile has no sha512 integrity for the theme');
+  }
   const astroManifest = JSON.parse(readFileSync(join(site, 'node_modules', 'astro', 'package.json'), 'utf8'));
   const astroBin = typeof astroManifest.bin === 'string' ? astroManifest.bin : astroManifest.bin.astro;
   exec(process.execPath, [join(site, 'node_modules', 'astro', astroBin), 'build'], site);
@@ -135,4 +151,4 @@ if (failures.length > 0) {
   console.error(`Theme consumer test failed:\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Theme consumer test passed: packed theme builds under ${BASE} with working assets and links.`);
+console.log(`Theme consumer test passed: ${tarball || 'the packed theme'} builds under ${BASE} with working assets and links.`);
