@@ -4,6 +4,8 @@
 //   node scripts/theme-release.mjs asset <tag>                  prints the tarball file name
 //   node scripts/theme-release.mjs url <tag> <owner/repo>       prints the tarball download URL
 //   node scripts/theme-release.mjs integrity <tarball>          prints the tarball's npm integrity value
+//   node scripts/theme-release.mjs prerelease <tag>             prints true for a prerelease version
+//   node scripts/theme-release.mjs signer <owner/repo>          prints the --signer-workflow value
 //   node scripts/theme-release.mjs notes <tag> <tarball> <owner/repo>   prints the release notes
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -29,6 +31,9 @@ export function tagVersion(tag) {
 }
 
 export const isPrerelease = (version) => version.includes('-');
+
+/** The `--signer-workflow` value that binds an attestation to this release workflow. */
+export const signerWorkflow = (repository) => `${repository}/${WORKFLOW}`;
 
 /** Throws unless the tag names exactly the package's version. */
 export function checkTag(tag, version) {
@@ -67,7 +72,7 @@ ${peers ? `\nPeer dependencies: ${peers}.\n` : ''}
 ## Verify
 
 - Integrity: \`${hash}\`
-- Build provenance: \`gh attestation verify ${file} --repo ${repository} --signer-workflow ${repository}/${WORKFLOW}\`
+- Build provenance: \`gh attestation verify ${file} --repo ${repository} --signer-workflow ${signerWorkflow(repository)}\`
 `;
 }
 
@@ -78,6 +83,15 @@ if (isMain) {
   try {
     if (command === 'integrity') {
       console.log(integrity(readFileSync(tag)));
+      process.exit(0);
+    }
+    if (command === 'signer') {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(tag ?? '')) throw new Error(`"${tag}" is not an owner/repo name`);
+      console.log(signerWorkflow(tag));
+      process.exit(0);
+    }
+    if (command === 'prerelease') {
+      console.log(String(isPrerelease(tagVersion(tag))));
       process.exit(0);
     }
     const pkg = readPackage();

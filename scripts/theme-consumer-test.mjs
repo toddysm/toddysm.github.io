@@ -32,6 +32,7 @@ const check = (condition, message) => {
 const tarball = process.env.THEME_TARBALL?.trim();
 if (process.env.THEME_TARBALL !== undefined && !tarball) throw new Error('THEME_TARBALL is set but empty');
 const expectedIntegrity = process.env.THEME_INTEGRITY?.trim();
+if (process.env.THEME_INTEGRITY !== undefined && !expectedIntegrity) throw new Error('THEME_INTEGRITY is set but empty');
 
 try {
   let themeSpec;

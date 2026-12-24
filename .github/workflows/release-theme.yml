@@ -4,7 +4,8 @@
 # - build (read-only): checks the tag, runs the checks and tests, builds and packs the theme, tests
 #   that exact tarball in a consumer site, and prepares its release notes.
 # - release (write + OIDC): attests and publishes the tarball. It runs no repository or npm code.
-# - verify (read-only): installs the theme from the release URL and checks it is the attested tarball.
+# - verify (read-only): installs the theme from the release URL, checks it is the tested tarball and
+#   verifies its attestation with the command from the release notes.
 #   If it fails it can be re-run on its own; the release step isn't repeated.
 name: Release site theme
 
@@ -32,6 +33,7 @@ jobs:
     outputs:
       file: ${{ steps.pack.outputs.file }}
       integrity: ${{ steps.pack.outputs.integrity }}
+      prerelease: ${{ steps.pack.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,9 +68,13 @@ jobs:
           file="$(node scripts/theme-release.mjs asset "$TAG")"
           test -f "release/$file"
           node scripts/theme-release.mjs notes "$TAG" "release/$file" "$REPOSITORY" > release/notes.md
+          # Separate assignments, so a failing command stops the step instead of writing an empty value.
+          integrity="$(node scripts/theme-release.mjs integrity "release/$file")"
+          prerelease="$(node scripts/theme-release.mjs prerelease "$TAG")"
           {
             echo "file=$file"
-            echo "integrity=$(node scripts/theme-release.mjs integrity "release/$file")"
+            echo "integrity=$integrity"
+            echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
 
       - name: Test the packed tarball in a consumer site
@@ -117,11 +123,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FILE: release/${{ needs.build.outputs.file }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
         run: |
-          version="${TAG#site-theme-v}"
           prerelease=()
-          if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
-          gh release create "$TAG" "$FILE" --repo "$REPOSITORY" --verify-tag --title "site-theme $version" \
+          if [[ "$PRERELEASE" == "true" ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" "$FILE" --repo "$REPOSITORY" --verify-tag --title "site-theme ${TAG#site-theme-v}" \
             --notes-file release/notes.md "${prerelease[@]}"
 
   verify:
@@ -130,6 +136,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,3 +160,11 @@ jobs:
           test -n "$THEME_TARBALL"
           export THEME_TARBALL
           npm run test:consumer
+
+      - name: Verify the attestation with the command from the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ needs.build.outputs.file }}
+        run: |
+          gh release download "$TAG" --repo "$REPOSITORY" --pattern "$FILE" --dir verify
+          gh attestation verify "verify/$FILE" --repo "$REPOSITORY" --signer-workflow "$(node scripts/theme-release.mjs signer "$REPOSITORY")"

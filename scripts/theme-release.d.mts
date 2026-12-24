@@ -1,5 +1,6 @@
 export declare const WORKFLOW: string;
 export declare function isPrerelease(version: string): boolean;
+export declare function signerWorkflow(repository: string): string;
 export declare function readPackage(path?: string): {
   name: string;
   version: string;

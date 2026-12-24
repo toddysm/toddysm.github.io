@@ -26,6 +26,10 @@ describe('theme release helpers', () => {
     expect(mismatch.status).not.toBe(0);
     expect(mismatch.stderr).toContain("doesn't match packages/site-theme/package.json version");
     expect(cli('asset', 'not-a-tag').status).not.toBe(0);
+    expect(cli('prerelease', 'site-theme-v1.0.0-rc.1').stdout.trim()).toBe('true');
+    expect(cli('prerelease', 'site-theme-v1.0.0').stdout.trim()).toBe('false');
+    expect(cli('prerelease', 'site-theme-v01.0.0').status).not.toBe(0);
+    expect(cli('signer', 'toddysm/toddysm.github.io').stdout.trim()).toBe('toddysm/toddysm.github.io/.github/workflows/release-theme.yml');
   });
 
   it('fails when the tag does not match the package version', () => {
