@@ -1,0 +1,18 @@
+{
+  "comment": "The portfolio's origin, its pages and the top-level paths it may publish. Everything else under / belongs to project sites (/<repo>/).",
+  "origin": "https://toddysm.github.io",
+  "pages": ["/", "/privacy/"],
+  "reserved": [
+    "_astro",
+    "privacy",
+    "index.html",
+    "404.html",
+    "robots.txt",
+    "sitemap-index.xml",
+    "sitemap-0.xml",
+    "logo.png",
+    "favicon-32.png",
+    "favicon-192.png",
+    "apple-touch-icon.png"
+  ]
+}

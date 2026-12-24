@@ -1,0 +1,10 @@
+{
+  "repo": "toddysm/custos",
+  "name": "Custos",
+  "description": "A pluggable workflow orchestrator for supply-chain security operations on OCI artifacts, such as vulnerability scanning, SBOM generation, signature verification and policy evaluation.",
+  "docsFallbackUrl": "https://github.com/toddysm/custos/tree/main/docs",
+  "contributeUrl": "https://github.com/toddysm/custos/blob/main/CONTRIBUTING.md",
+  "order": 2,
+  "pagesUrl": "https://toddysm.github.io/custos/",
+  "pagesLive": true
+}

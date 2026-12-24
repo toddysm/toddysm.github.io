@@ -1,0 +1,10 @@
+{
+  "repo": "toddysm/regshape",
+  "name": "RegShape",
+  "description": "A command-line tool and Python library for working with artifacts in OCI registries, including crafting deliberately broken requests to test registry implementations and their security boundaries.",
+  "docsFallbackUrl": "https://github.com/toddysm/regshape/tree/main/docs",
+  "contributeUrl": "https://github.com/toddysm/regshape/blob/main/CONTRIBUTING.md",
+  "order": 1,
+  "pagesUrl": "https://toddysm.github.io/regshape/",
+  "pagesLive": true
+}

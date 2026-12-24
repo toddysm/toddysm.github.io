@@ -1,11 +1,18 @@
-// Fails when the built site ships more client JavaScript than the theme's pre-paint script and toggle.
+// Checks the built site: reserved top-level paths only (never a featured repository's name),
+// sitemaps that list only portfolio pages, no links to unpublished project sites, and no
+// client JavaScript beyond the theme's pre-paint script and toggle.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { checkSitemap, checkTopLevel, checkUnpublishedLinks, readProjects } from './lib/dist-checks.mjs';
 
 const MAX_INLINE_SCRIPT_BYTES = 2048;
 const FRAMEWORK_MARKERS = ['react-dom', 'preact', 'svelte', 'vue', 'solid-js'];
 
-const dist = resolve(import.meta.dirname, '..', 'dist');
+const root = resolve(import.meta.dirname, '..');
+// Usage: node scripts/check-dist.mjs [outDir]. PORTFOLIO_PROJECTS_DIR selects other project entries, as in the content tests.
+const dist = resolve(process.argv[2] ?? join(root, 'dist'));
+const { origin, pages, reserved } = JSON.parse(readFileSync(join(root, 'src', 'site-paths.json'), 'utf8'));
+const projects = readProjects(process.env.PORTFOLIO_PROJECTS_DIR ?? join(root, 'src', 'content', 'projects'));
 const files = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -16,7 +23,11 @@ const walk = (dir) => {
 };
 walk(dist);
 
-const failures = [];
+const failures = [...checkTopLevel(readdirSync(dist), { reserved, projects })];
+const sitemapFiles = readdirSync(dist).filter((name) => /^sitemap.*\.xml$/.test(name));
+for (const sitemap of sitemapFiles) {
+  failures.push(...checkSitemap(readFileSync(join(dist, sitemap), 'utf8'), { origin, pages, sitemapFiles }));
+}
 const scripts = files.filter((file) => /\.(?:m?js|cjs)$/.test(file));
 if (scripts.length > 0) {
   failures.push(`Unexpected JavaScript files: ${scripts.map((file) => relative(dist, file)).join(', ')}`);
@@ -26,6 +37,7 @@ for (const file of files.filter((path) => path.endsWith('.html'))) {
   const html = readFileSync(file, 'utf8');
   const name = relative(dist, file);
   if (html.includes('<astro-island')) failures.push(`${name}: hydrates an Astro island`);
+  failures.push(...checkUnpublishedLinks(html, name, projects, { origin }));
   const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   for (const [, attributes, body] of inline) {
     if (/\bsrc=/.test(attributes)) failures.push(`${name}: loads an external script`);
@@ -44,4 +56,6 @@ if (failures.length > 0) {
   console.error(`check-dist failed:\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`check-dist passed: ${files.length} files, no client JavaScript beyond the theme script.`);
+console.log(
+  `check-dist passed: ${files.length} files, reserved top-level paths only, no unpublished project links, no client JavaScript beyond the theme script.`,
+);

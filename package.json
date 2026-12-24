@@ -24,6 +24,7 @@
     "validate": "npm ci && npm run check && npm test && npm run build"
   },
   "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
     "@tailwindcss/vite": "^4.3.5",
     "@toddysm/site-theme": "*",
     "astro": "^7.5.2",
