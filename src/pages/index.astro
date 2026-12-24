@@ -1,5 +1,10 @@
 ---
+import ProjectCard from '../components/ProjectCard.astro';
 import PortfolioLayout from '../layouts/PortfolioLayout.astro';
+import { getProjects } from '../lib/projects';
+import { site } from '../site.config';
+
+const projects = await getProjects();
 ---
 
 <PortfolioLayout>
@@ -12,6 +17,23 @@ import PortfolioLayout from '../layouts/PortfolioLayout.astro';
   </section>
   <section id="projects" aria-labelledby="projects-heading" class="mt-12">
     <h2 id="projects-heading" class="text-2xl font-semibold">Projects</h2>
-    <p class="mt-2 text-muted">Featured projects are coming soon.</p>
+    <div class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {projects.map((project) => <ProjectCard project={project} />)}
+    </div>
+  </section>
+  <section id="elsewhere" aria-labelledby="elsewhere-heading" class="mt-12">
+    <h2 id="elsewhere-heading" class="text-2xl font-semibold">Elsewhere</h2>
+    <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+      <li><a href={site.personalSite.href} rel="me">{site.personalSite.label}</a></li>
+      {
+        site.profiles.map((profile) => (
+          <li>
+            <a href={profile.href} rel="me">
+              {profile.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
   </section>
 </PortfolioLayout>

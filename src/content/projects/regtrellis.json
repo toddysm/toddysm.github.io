@@ -1,0 +1,10 @@
+{
+  "repo": "toddysm/regtrellis",
+  "name": "RegTrellis",
+  "description": "An Open Container Initiative (OCI) distribution registry written in Rust.",
+  "docsFallbackUrl": "https://github.com/toddysm/regtrellis#readme",
+  "contributeUrl": "https://github.com/toddysm/regtrellis/contribute",
+  "order": 3,
+  "pagesUrl": "https://toddysm.github.io/regtrellis/",
+  "pagesLive": false
+}

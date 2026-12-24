@@ -15,4 +15,14 @@ export const site = {
     { label: 'Projects', href: '#projects' },
     { label: 'About', href: 'https://www.toddysm.com' },
   ] satisfies NavLink[],
+  personalSite: { label: 'toddysm.com', href: 'https://www.toddysm.com' },
+  profiles: [
+    { label: 'GitHub', href: 'https://github.com/toddysm' },
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/toddysm/' },
+    { label: 'X', href: 'https://x.com/toddysm' },
+    { label: 'Bluesky', href: 'https://bsky.app/profile/toddysm.com' },
+    { label: 'Mastodon', href: 'https://twit.social/@toddysm' },
+    { label: 'W Social', href: 'https://wsocial.eu/profile/toddysm.wsocial.eu' },
+    { label: 'YouTube', href: 'https://www.youtube.com/@ToddySM' },
+  ],
 };

@@ -1,0 +1,36 @@
+---
+import type { Project } from '../lib/projects';
+
+interface Props {
+  project: Project;
+}
+
+const { project } = Astro.props;
+const links = [
+  { label: 'Repository', href: `https://github.com/${project.repo}` },
+  { label: 'Docs', href: project.docsUrl },
+  { label: 'Contribute', href: project.contributeUrl },
+  ...(project.newsUrl ? [{ label: 'News', href: project.newsUrl }] : []),
+  ...(project.guidesUrl ? [{ label: 'Guides', href: project.guidesUrl }] : []),
+];
+const headingId = `project-${project.id}`;
+---
+
+<article aria-labelledby={headingId} class="flex flex-col rounded-lg border border-border bg-surface p-5" data-project={project.repo}>
+  <h3 id={headingId} class="text-lg font-semibold">{project.name}</h3>
+  <p class="mt-2 flex-1 text-muted">{project.description}</p>
+  <!-- Automatic GitHub status (#5) renders here. -->
+  <slot name="status" />
+  <ul class="mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label={`${project.name} links`}>
+    {
+      links.map((link) => (
+        <li>
+          <a href={link.href}>
+            {link.label}
+            <span class="sr-only"> for {project.name}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</article>
