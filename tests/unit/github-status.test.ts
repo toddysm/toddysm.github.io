@@ -56,10 +56,10 @@ describe('fetchProjectStatus', () => {
   });
 
   it.each([
-    [429, {}],
-    [403, { 'x-ratelimit-remaining': '0' }],
-    [403, { 'retry-after': '60' }],
-  ])('marks rate-limited (%i) values unavailable without retrying', async (code, headers) => {
+    { code: 429, signal: 'status 429', headers: {} as Record<string, string> },
+    { code: 403, signal: 'x-ratelimit-remaining: 0', headers: { 'x-ratelimit-remaining': '0' } },
+    { code: 403, signal: 'retry-after', headers: { 'retry-after': '60' } },
+  ] as { code: number; signal: string; headers: Record<string, string> }[])('marks rate-limited values unavailable without retrying ($code, $signal)', async ({ code, headers }) => {
     const fetch = mockFetch(() => json(code, { message: 'rate limit' }, headers));
     const status = await fetchProjectStatus('o/r', { fetch });
     for (const value of values(status)) expect(value).toEqual({ ok: false, reason: `HTTP ${code} (rate limited)` });
@@ -178,6 +178,7 @@ describe('mayReceiveToken', () => {
     expect(mayReceiveToken('https://example.com')).toBe(false);
     expect(mayReceiveToken('http://api.github.com')).toBe(false);
     expect(mayReceiveToken('http://10.0.0.5:8080')).toBe(false);
+    expect(mayReceiveToken('api.github.com')).toBe(false);
   });
 });
 
@@ -193,6 +194,16 @@ describe('fetchAllStatuses', () => {
       expect(first.nothingFetched).toBe(false);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('degrades to unavailable, not a failed build, for a malformed API URL', async () => {
+    vi.stubEnv('PORTFOLIO_GITHUB_API', 'not a url');
+    try {
+      const { nothingFetched } = await fetchAllStatuses(['malformed/api']);
+      expect(nothingFetched).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

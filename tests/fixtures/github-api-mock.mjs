@@ -39,7 +39,9 @@ export async function startMockApi({ scenarios = DEFAULT_SCENARIOS, port = 0 } =
       return response.end('{not json');
     }
     if (url.pathname === '/search/issues') {
-      if (scenario === 'no-release-rate-limited-search') return json(403, { message: 'API rate limit exceeded' });
+      if (scenario === 'no-release-rate-limited-search') {
+        return json(403, { message: 'API rate limit exceeded' }, { 'x-ratelimit-remaining': '0' });
+      }
       const isPull = url.searchParams.get('q').includes('is:pr');
       return json(200, { total_count: isPull ? OK_DATA.pulls : OK_DATA.issues, incomplete_results: false, items: [] });
     }

@@ -82,6 +82,7 @@ describe('build-time GitHub status', { timeout: 120_000 }, () => {
     });
     expect(Object.values(card(html, 'toddysm/regtrellis'))).toEqual(Array(5).fill('Unavailable'));
     expect(output).toContain('[status] toddysm/regtrellis lastCommit unavailable: HTTP 500');
+    expect(output).toContain('[status] toddysm/custos openIssues unavailable: HTTP 403 (rate limited)');
     expect(html).toMatch(/GitHub status updated\s*<time datetime="\d{4}-\d{2}-\d{2}T[^"]+Z">[^<]+ UTC<\/time>/);
   });
 

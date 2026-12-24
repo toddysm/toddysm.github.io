@@ -159,6 +159,7 @@ export async function fetchProjectStatus(repo: string, options: StatusOptions = 
 /** The token goes only to the real GitHub API or to a loopback test server, never to another host. */
 export function mayReceiveToken(apiUrl: string): boolean {
   if (apiUrl.replace(/\/$/, '') === DEFAULT_API) return true;
+  if (!URL.canParse(apiUrl)) return false;
   const { protocol, hostname } = new URL(apiUrl);
   return protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname);
 }
