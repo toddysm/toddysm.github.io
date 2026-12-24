@@ -25,7 +25,8 @@ Add a release to `dependencies` in the site's `package.json`, using the URL from
 To upgrade, change the URL to a newer release and redeploy. To check where a tarball came from:
 
 ```sh
-gh attestation verify toddysm-site-theme-0.1.0.tgz --repo toddysm/toddysm.github.io
+gh attestation verify toddysm-site-theme-0.1.0.tgz --repo toddysm/toddysm.github.io \
+  --signer-workflow toddysm/toddysm.github.io/.github/workflows/release-theme.yml
 ```
 
 ## Use

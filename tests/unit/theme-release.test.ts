@@ -1,14 +1,31 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assetName, checkTag, downloadUrl, integrity, readPackage, releaseNotes, tagVersion } from '../../scripts/theme-release.mjs';
+import { assetName, checkTag, downloadUrl, integrity, isPrerelease, readPackage, releaseNotes, tagVersion } from '../../scripts/theme-release.mjs';
+
+const cli = (...args: string[]) =>
+  spawnSync(process.execPath, [resolve(import.meta.dirname, '..', '..', 'scripts', 'theme-release.mjs'), ...args], { encoding: 'utf8' });
 
 describe('theme release helpers', () => {
   it('accepts site-theme-v<semver> tags only', () => {
     expect(tagVersion('site-theme-v0.1.0')).toBe('0.1.0');
     expect(tagVersion('site-theme-v1.2.3-rc.1')).toBe('1.2.3-rc.1');
-    for (const tag of ['v0.1.0', 'site-theme-0.1.0', 'site-theme-v0.1', 'site-theme-v0.1.0 ', '']) {
+    expect(tagVersion('site-theme-v1.0.0-alpha.0.x-y')).toBe('1.0.0-alpha.0.x-y');
+    for (const tag of ['v0.1.0', 'site-theme-0.1.0', 'site-theme-v0.1', 'site-theme-v0.1.0 ', '', 'site-theme-v01.2.3', 'site-theme-v1.2.3-rc..1', 'site-theme-v1.2.3-01', 'site-theme-v1.2.3-']) {
       expect(() => tagVersion(tag), tag).toThrow(/is not a site-theme-v<semver> tag/);
     }
+    expect(() => tagVersion('site-theme-v1.2.3+build.1')).toThrow(/has build metadata/);
+    expect(isPrerelease('1.2.3-rc.1')).toBe(true);
+    expect(isPrerelease('1.2.3')).toBe(false);
+  });
+
+  it('the command line exits non-zero for a mismatched or invalid tag', () => {
+    expect(cli('check-tag', `site-theme-v${readPackage().version}`).status).toBe(0);
+    const mismatch = cli('check-tag', 'site-theme-v99.0.0');
+    expect(mismatch.status).not.toBe(0);
+    expect(mismatch.stderr).toContain("doesn't match packages/site-theme/package.json version");
+    expect(cli('asset', 'not-a-tag').status).not.toBe(0);
   });
 
   it('fails when the tag does not match the package version', () => {
@@ -42,7 +59,9 @@ describe('theme release helpers', () => {
       '"@toddysm/site-theme": "https://github.com/toddysm/toddysm.github.io/releases/download/site-theme-v0.1.0/toddysm-site-theme-0.1.0.tgz"',
     );
     expect(notes).toContain('Integrity: `sha512-abc`');
-    expect(notes).toContain('gh attestation verify toddysm-site-theme-0.1.0.tgz --repo toddysm/toddysm.github.io');
+    expect(notes).toContain(
+      'gh attestation verify toddysm-site-theme-0.1.0.tgz --repo toddysm/toddysm.github.io --signer-workflow toddysm/toddysm.github.io/.github/workflows/release-theme.yml',
+    );
     expect(notes).toContain('Peer dependencies: `astro` ^7.0.0.');
   });
 

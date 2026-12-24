@@ -3,13 +3,17 @@
 //   node scripts/theme-release.mjs check-tag <tag>              fails unless the tag matches the package version
 //   node scripts/theme-release.mjs asset <tag>                  prints the tarball file name
 //   node scripts/theme-release.mjs url <tag> <owner/repo>       prints the tarball download URL
+//   node scripts/theme-release.mjs integrity <tarball>          prints the tarball's npm integrity value
 //   node scripts/theme-release.mjs notes <tag> <tarball> <owner/repo>   prints the release notes
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
-const TAG = /^site-theme-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+// Strict SemVer 2.0.0 without build metadata (no leading zeros or empty identifiers).
+const IDENTIFIER = '(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)';
+const SEMVER = new RegExp(`^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)(?:-${IDENTIFIER}(?:\\.${IDENTIFIER})*)?$`);
+export const WORKFLOW = '.github/workflows/release-theme.yml';
 const packagePath = resolve(import.meta.dirname, '..', 'packages', 'site-theme', 'package.json');
 
 export function readPackage(path = packagePath) {
@@ -18,10 +22,13 @@ export function readPackage(path = packagePath) {
 
 /** The version a `site-theme-v<semver>` tag names; throws for any other tag. */
 export function tagVersion(tag) {
-  const match = TAG.exec(tag ?? '');
-  if (!match) throw new Error(`"${tag}" is not a site-theme-v<semver> tag`);
-  return match[1];
+  const version = /^site-theme-v(.+)$/.exec(tag ?? '')?.[1];
+  if (version?.includes('+')) throw new Error(`"${tag}" has build metadata, which theme releases don't use`);
+  if (!version || !SEMVER.test(version)) throw new Error(`"${tag}" is not a site-theme-v<semver> tag`);
+  return version;
 }
+
+export const isPrerelease = (version) => version.includes('-');
 
 /** Throws unless the tag names exactly the package's version. */
 export function checkTag(tag, version) {
@@ -60,13 +67,19 @@ ${peers ? `\nPeer dependencies: ${peers}.\n` : ''}
 ## Verify
 
 - Integrity: \`${hash}\`
-- Build provenance: \`gh attestation verify ${file} --repo ${repository}\`
+- Build provenance: \`gh attestation verify ${file} --repo ${repository} --signer-workflow ${repository}/${WORKFLOW}\`
 `;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// Compare real paths, so a symlinked checkout can't silently skip the CLI (and its tag check).
+const isMain = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+if (isMain) {
   const [command, tag, ...rest] = process.argv.slice(2);
   try {
+    if (command === 'integrity') {
+      console.log(integrity(readFileSync(tag)));
+      process.exit(0);
+    }
     const pkg = readPackage();
     const version = checkTag(tag, pkg.version);
     const file = assetName(pkg.name, version);

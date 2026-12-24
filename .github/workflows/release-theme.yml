@@ -1,5 +1,11 @@
 # Releases packages/site-theme as a GitHub Release tarball (design revision 3) when a
 # site-theme-v<semver> tag is pushed. Nothing is published to the npm registry.
+#
+# - build (read-only): checks the tag, runs the checks and tests, builds and packs the theme, tests
+#   that exact tarball in a consumer site, and prepares its release notes.
+# - release (write + OIDC): attests and publishes the tarball. It runs no repository or npm code.
+# - verify (read-only): installs the theme from the release URL and checks it is the attested tarball.
+#   If it fails it can be re-run on its own; the release step isn't repeated.
 name: Release site theme
 
 on:
@@ -10,29 +16,31 @@ on:
 permissions: {}
 
 concurrency:
-  group: release-site-theme
+  group: release-site-theme-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  TAG: ${{ github.ref_name }}
+  REPOSITORY: ${{ github.repository }}
+
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write # create the release
-      id-token: write # sign the attestation
-      attestations: write # store the attestation
-    env:
-      TAG: ${{ github.ref_name }}
-      REPOSITORY: ${{ github.repository }}
+      contents: read
+    outputs:
+      file: ${{ steps.pack.outputs.file }}
+      integrity: ${{ steps.pack.outputs.integrity }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # No dependency cache: release builds don't trust cache entries saved by other runs.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
 
       - name: Check that the tag matches the package version
         run: node scripts/theme-release.mjs check-tag "$TAG"
@@ -49,34 +57,99 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Pack the theme
+      - name: Build and pack the theme
         id: pack
         run: |
+          npm run build --workspace @toddysm/site-theme
           mkdir -p release
-          npm pack --workspace @toddysm/site-theme --pack-destination release
-          file="release/$(node scripts/theme-release.mjs asset "$TAG")"
-          test -s "$file"
-          echo "file=$file" >> "$GITHUB_OUTPUT"
+          npm pack --ignore-scripts --workspace @toddysm/site-theme --pack-destination release
+          file="$(node scripts/theme-release.mjs asset "$TAG")"
+          test -f "release/$file"
+          node scripts/theme-release.mjs notes "$TAG" "release/$file" "$REPOSITORY" > release/notes.md
+          {
+            echo "file=$file"
+            echo "integrity=$(node scripts/theme-release.mjs integrity "release/$file")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Test the packed tarball in a consumer site
+        env:
+          THEME_TARBALL: release/${{ steps.pack.outputs.file }}
+          THEME_INTEGRITY: ${{ steps.pack.outputs.integrity }}
+        run: npm run test:consumer
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-theme-release
+          path: |
+            release/${{ steps.pack.outputs.file }}
+            release/notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the attestation
+      attestations: write # store the attestation
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-theme-release
+          path: release
+
+      - name: Check the tarball is the one that was tested
+        env:
+          FILE: release/${{ needs.build.outputs.file }}
+          EXPECTED: ${{ needs.build.outputs.integrity }}
+        run: |
+          actual="sha512-$(openssl dgst -sha512 -binary "$FILE" | base64 -w0)"
+          test "$actual" = "$EXPECTED"
 
       - name: Attest build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ steps.pack.outputs.file }}
+          subject-path: release/${{ needs.build.outputs.file }}
 
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          FILE: ${{ steps.pack.outputs.file }}
+          FILE: release/${{ needs.build.outputs.file }}
         run: |
-          node scripts/theme-release.mjs notes "$TAG" "$FILE" "$REPOSITORY" > release-notes.md
           version="${TAG#site-theme-v}"
           prerelease=()
           if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
           gh release create "$TAG" "$FILE" --repo "$REPOSITORY" --verify-tag --title "site-theme $version" \
-            --notes-file release-notes.md "${prerelease[@]}"
+            --notes-file release/notes.md "${prerelease[@]}"
+
+  verify:
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
 
       - name: Install the released theme from its download URL
+        env:
+          THEME_INTEGRITY: ${{ needs.build.outputs.integrity }}
         run: |
           THEME_TARBALL="$(node scripts/theme-release.mjs url "$TAG" "$REPOSITORY")"
+          test -n "$THEME_TARBALL"
           export THEME_TARBALL
           npm run test:consumer
