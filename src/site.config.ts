@@ -19,7 +19,11 @@ export const site = {
   ] satisfies NavLink[],
   personalSite,
   operator: 'Toddy Mladenov',
-  // Must match both GA4 retention settings (event data and user data), with "Reset user data on new activity" on.
+  // Enabling analytics (PUBLIC_GA4_ID) makes the privacy page state these GA4 property settings; set them first:
+  // - Data retention: event data and user data both at this value, "Reset user data on new activity" on.
+  // - Data collection: Google signals and ads personalization off.
+  // - Data sharing settings: every option off (including Google products & services and modeling contributions).
+  // - Account settings: Google's data processing terms accepted.
   analyticsRetention: '2 months',
   profiles: [
     { label: 'GitHub', href: 'https://github.com/toddysm' },
