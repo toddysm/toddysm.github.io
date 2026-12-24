@@ -23,6 +23,9 @@ function build(edit: (dir: string) => void) {
     ...process.env,
     NO_COLOR: '1',
     FORCE_COLOR: '0',
+    // No live GitHub API calls: port 9 has no listener, so status is simply unavailable.
+    PORTFOLIO_GITHUB_API: 'http://127.0.0.1:9',
+    GITHUB_TOKEN: undefined,
     PORTFOLIO_PROJECTS_DIR: projects,
     PORTFOLIO_CACHE_DIR: join(work, `cache-${run}`),
   };
