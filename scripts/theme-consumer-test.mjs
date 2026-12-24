@@ -1,4 +1,7 @@
-// Installs the packed theme into a minimal Astro site served under /regshape/ and checks its links and assets.
+// Installs the theme into a minimal Astro site served under /regshape/ and checks its links and assets.
+// By default it packs the workspace theme. Set THEME_TARBALL to a tarball path or a release download URL
+// to test that tarball instead, the way project repositories install it. With THEME_INTEGRITY set, the
+// installed tarball's lockfile integrity must equal it.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -26,23 +29,45 @@ const check = (condition, message) => {
   if (!condition) failures.push(message);
 };
 
+const tarball = process.env.THEME_TARBALL?.trim();
+if (process.env.THEME_TARBALL !== undefined && !tarball) throw new Error('THEME_TARBALL is set but empty');
+const expectedIntegrity = process.env.THEME_INTEGRITY?.trim();
+if (process.env.THEME_INTEGRITY !== undefined && !expectedIntegrity) throw new Error('THEME_INTEGRITY is set but empty');
+
 try {
-  npm(['run', 'build', '--workspace', '@toddysm/site-theme'], root);
-  const [packed] = JSON.parse(
-    npm(['pack', '--json', '--ignore-scripts', '--pack-destination', work, '--workspace', '@toddysm/site-theme'], root),
-  );
-  const packedFiles = packed.files.map((file) => file.path);
-  check(packedFiles.includes('dist/styles.css'), 'Packed theme is missing dist/styles.css');
-  check(packedFiles.includes('src/SiteLayout.astro'), 'Packed theme is missing src/SiteLayout.astro');
+  let themeSpec;
+  if (tarball && /^https:\/\//.test(tarball)) themeSpec = tarball;
+  // npm run starts in the repository root; resolve relative paths against where the command was run.
+  else if (tarball) themeSpec = `file:${resolve(process.env.INIT_CWD ?? process.cwd(), tarball)}`;
+  else {
+    npm(['run', 'build', '--workspace', '@toddysm/site-theme'], root);
+    const [packed] = JSON.parse(
+      npm(['pack', '--json', '--ignore-scripts', '--pack-destination', work, '--workspace', '@toddysm/site-theme'], root),
+    );
+    themeSpec = `file:../${packed.filename}`;
+  }
 
   const site = join(work, 'site');
   cpSync(join(root, 'tests', 'consumer-fixture'), site, { recursive: true });
   const astroVersion = JSON.parse(readFileSync(join(root, 'node_modules', 'astro', 'package.json'), 'utf8')).version;
   const manifest = JSON.parse(readFileSync(join(site, 'package.json'), 'utf8'));
-  manifest.dependencies = { '@toddysm/site-theme': `file:../${packed.filename}`, astro: astroVersion };
+  manifest.dependencies = { '@toddysm/site-theme': themeSpec, astro: astroVersion };
   writeFileSync(join(site, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-  npm(['install', '--no-audit', '--no-fund', '--prefer-offline'], site);
+  // A URL must really be downloaded, so don't let the npm cache answer for it.
+  npm(['install', '--no-audit', '--no-fund', ...(themeSpec.startsWith('https://') ? [] : ['--prefer-offline'])], site);
+  const installed = join(site, 'node_modules', '@toddysm', 'site-theme');
+  for (const file of ['dist/styles.css', 'src/SiteLayout.astro', 'package.json']) {
+    check(existsSync(join(installed, file)), `Installed theme is missing ${file}`);
+  }
+  const lock = JSON.parse(readFileSync(join(site, 'package-lock.json'), 'utf8')).packages['node_modules/@toddysm/site-theme'];
+  if (themeSpec.startsWith('https://')) {
+    check(lock?.resolved === themeSpec, `Lockfile resolved ${lock?.resolved} instead of ${themeSpec}`);
+    check(/^sha512-/.test(lock?.integrity ?? ''), 'Lockfile has no sha512 integrity for the theme');
+  }
+  if (expectedIntegrity) {
+    check(lock?.integrity === expectedIntegrity, `Installed theme integrity ${lock?.integrity} isn't ${expectedIntegrity}`);
+  }
   const astroManifest = JSON.parse(readFileSync(join(site, 'node_modules', 'astro', 'package.json'), 'utf8'));
   const astroBin = typeof astroManifest.bin === 'string' ? astroManifest.bin : astroManifest.bin.astro;
   exec(process.execPath, [join(site, 'node_modules', 'astro', astroBin), 'build'], site);
@@ -135,4 +160,4 @@ if (failures.length > 0) {
   console.error(`Theme consumer test failed:\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Theme consumer test passed: packed theme builds under ${BASE} with working assets and links.`);
+console.log(`Theme consumer test passed: ${tarball || 'the packed theme'} builds under ${BASE} with working assets and links.`);

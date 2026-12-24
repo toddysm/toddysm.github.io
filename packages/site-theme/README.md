@@ -1,6 +1,6 @@
 # @toddysm/site-theme
 
-> **Provisional package name.** The npm scope is not confirmed yet. It is confirmed, and the first version published, in [toddysm/toddysm.github.io#7](https://github.com/toddysm/toddysm.github.io/issues/7). Until then, the package is used only from this repository's workspace.
+> **Released as GitHub Release tarballs, not on the npm registry.** Each version is a `site-theme-v<version>` release of [toddysm/toddysm.github.io](https://github.com/toddysm/toddysm.github.io/releases) with the packed tarball and a build-provenance attestation. The package is marked `private` so it can't be published to the npm registry by accident.
 
 Shared Astro layout, components and precompiled Tailwind CSS for https://toddysm.github.io/ and the project sites published under it.
 
@@ -13,6 +13,21 @@ Shared Astro layout, components and precompiled Tailwind CSS for https://toddysm
 - `THEME_STORAGE_KEY` and `withBase()` from the package root.
 
 The theme contains no analytics and no project content.
+
+## Install
+
+Add a release to `dependencies` in the site's `package.json`, using the URL from the release notes, then run `npm install`. The lockfile records the tarball's integrity hash.
+
+```json
+"@toddysm/site-theme": "https://github.com/toddysm/toddysm.github.io/releases/download/site-theme-v0.1.0/toddysm-site-theme-0.1.0.tgz"
+```
+
+To upgrade, change the URL to a newer release and redeploy. To check where a tarball came from:
+
+```sh
+gh attestation verify toddysm-site-theme-0.1.0.tgz --repo toddysm/toddysm.github.io \
+  --signer-workflow toddysm/toddysm.github.io/.github/workflows/release-theme.yml
+```
 
 ## Use
 
