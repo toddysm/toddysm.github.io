@@ -49,7 +49,7 @@ const read = (dir: string, name: string) => JSON.parse(readFileSync(join(dir, `$
 
 describe('project content entries', { timeout: 120_000 }, () => {
   it('adds a project with one new entry and no code changes', () => {
-    const { status, output, outDir } = build((dir) =>
+    const { status, output, outDir, checkDist } = build((dir) =>
       write(dir, 'example', {
         repo: 'toddysm/example',
         name: 'Example',
@@ -61,6 +61,8 @@ describe('project content entries', { timeout: 120_000 }, () => {
       }),
     );
     expect(status, output).toBe(0);
+    const check = checkDist();
+    expect(check.status, check.output).toBe(0);
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
     expect(html.match(/data-project="/g)).toHaveLength(realEntries + 1);
     expect(html).toContain('data-project="toddysm/example"');
