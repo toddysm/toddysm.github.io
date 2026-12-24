@@ -1,0 +1,40 @@
+{
+  "name": "toddysm-portfolio",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "build:theme": "npm run build --workspace @toddysm/site-theme",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build:theme && astro build",
+    "preview": "astro preview",
+    "check": "npm run build:theme && astro check",
+    "check:dist": "node scripts/check-dist.mjs",
+    "test:unit": "vitest run",
+    "pretest:e2e": "playwright install chromium",
+    "test:e2e": "playwright test",
+    "pretest:consumer": "playwright install chromium",
+    "test:consumer": "node scripts/theme-consumer-test.mjs",
+    "test": "npm run test:unit && npm run test:e2e && npm run check:dist && npm run test:consumer",
+    "validate": "npm ci && npm run check && npm test && npm run build"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@toddysm/site-theme": "*",
+    "astro": "^7.5.2",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

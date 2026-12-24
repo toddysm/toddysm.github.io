@@ -1,0 +1,6 @@
+{
+  "name": "site-theme-consumer-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {}
+}

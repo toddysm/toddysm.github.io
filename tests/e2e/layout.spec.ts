@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test';
+
+test('renders the portfolio through SiteLayout with its own title, logo and navigation', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('toddysm');
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('link', { name: 'toddysm', exact: true })).toHaveAttribute('href', '/');
+  await expect(banner.locator('img[src="/logo.png"]')).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '#projects');
+  await expect(nav.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', 'https://www.toddysm.com');
+  await expect(nav.getByRole('link', { name: 'toddysm.com' })).toHaveCount(0);
+  // The portfolio is served from `/`, so the separate shared home link isn't needed.
+  await expect(page.locator('[data-shared-home]')).toHaveCount(0);
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toContainText('Toddy Mladenov');
+});
+
+test('has no horizontal scrolling at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('content links are underlined while header navigation stays plain', async ({ page }) => {
+  await page.goto('/');
+  const decoration = (name: string) =>
+    page.getByRole('link', { name, exact: true }).evaluate((el) => getComputedStyle(el).textDecorationLine);
+  expect(await decoration('Site source')).toContain('underline');
+  expect(await decoration('Projects')).toBe('none');
+});
+
+test('a non-square logo keeps its aspect ratio', async ({ page }) => {
+  await page.goto('/');
+  const logo = page.getByRole('banner').locator('img').first();
+  const wordmark = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="32" viewBox="0 0 96 32"><rect width="96" height="32"/></svg>';
+  await logo.evaluate(async (img: HTMLImageElement, svg: string) => {
+    img.setAttribute('width', '96');
+    img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    await img.decode();
+  }, wordmark);
+  const box = await logo.boundingBox();
+  expect(box?.height).toBe(32);
+  expect(box?.width).toBe(96);
+});
+
+test('links the toddysm.com icons, all served from this site', async ({ page, request }) => {
+  await page.goto('/');
+  const icons = await page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]').evaluateAll((links) =>
+    links.map((link) => ({
+      rel: link.getAttribute('rel'),
+      sizes: link.getAttribute('sizes'),
+      href: link.getAttribute('href') ?? '',
+    })),
+  );
+  expect(icons).toEqual([
+    { rel: 'icon', sizes: '32x32', href: '/favicon-32.png' },
+    { rel: 'icon', sizes: '192x192', href: '/favicon-192.png' },
+    { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+  ]);
+  for (const icon of [...icons, { href: '/logo.png' }]) {
+    const response = await request.get(icon.href);
+    expect(response.status(), icon.href).toBe(200);
+    expect(response.headers()['content-type'], icon.href).toContain('image/png');
+  }
+});
+
+test('makes no requests to other origins', async ({ page, baseURL }) => {
+  expect(baseURL).toBeTruthy();
+  const origin = new URL(baseURL as string).origin;
+  const external: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol !== 'data:' && url.origin !== origin) external.push(request.url());
+  });
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  expect(external).toEqual([]);
+});

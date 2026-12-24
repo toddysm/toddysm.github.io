@@ -1,0 +1,81 @@
+@import 'tailwindcss' source(none);
+@import './tokens.css';
+
+@source '..';
+
+@layer base {
+  html {
+    background-color: var(--st-bg);
+    color: var(--st-fg);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  a {
+    color: var(--st-accent);
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--st-focus);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* The toggle needs JavaScript, so it stays hidden until the theme script has run. */
+  [data-theme-toggle] {
+    display: none;
+  }
+
+  :root[data-theme] [data-theme-toggle] {
+    display: inline-flex;
+  }
+
+  [data-theme-toggle] .st-icon-sun,
+  :root[data-theme='dark'] [data-theme-toggle] .st-icon-moon {
+    display: none;
+  }
+
+  :root[data-theme='dark'] [data-theme-toggle] .st-icon-sun {
+    display: block;
+  }
+
+  /* With a dark-mode logo, exactly one logo shows per mode, following the system setting without JavaScript. */
+  .st-logo-dark,
+  :root[data-theme='dark'] .st-logo-light {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .st-logo-dark {
+    display: block;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .st-logo-light {
+      display: none;
+    }
+
+    :root:not([data-theme]) .st-logo-dark {
+      display: block;
+    }
+  }
+}

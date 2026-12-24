@@ -1,0 +1,62 @@
+---
+// Runs inline in <head>, before the body is parsed, so the stored or system mode applies before first paint.
+// Comments live here rather than in the script, because the script ships on every page:
+// - `choice` is the explicit choice, kept in memory so it survives when storage is unavailable.
+// - `seen` is the last stored value, so only a real change in storage replaces that choice.
+// - A storage event with a null key means another page cleared storage.
+// - `pageshow` with `persisted` re-syncs pages restored from the back/forward cache, which missed storage events.
+// - If storage is unavailable (for example in private browsing), the choice lasts for this page only.
+import { THEME_STORAGE_KEY } from '../index.js';
+---
+
+<script is:inline define:vars={{ key: THEME_STORAGE_KEY }}>
+  const root = document.documentElement;
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  const stored = () => {
+    try {
+      const value = localStorage.getItem(key);
+      return value === 'light' || value === 'dark' ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  const system = () => (media.matches ? 'dark' : 'light');
+  const apply = (mode) => {
+    root.dataset.theme = mode;
+    for (const button of document.querySelectorAll('[data-theme-toggle]')) {
+      button.setAttribute('aria-pressed', String(mode === 'dark'));
+    }
+  };
+  let seen = stored();
+  let choice = seen;
+  const sync = () => {
+    const now = stored();
+    if (now !== seen) {
+      seen = now;
+      choice = now;
+    }
+    apply(choice ?? system());
+  };
+  apply(choice ?? system());
+  media.addEventListener('change', () => {
+    if (!choice) apply(system());
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === key || event.key === null) sync();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) sync();
+  });
+  document.addEventListener('DOMContentLoaded', () => apply(root.dataset.theme));
+  document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-theme-toggle]') : null;
+    if (!button) return;
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    choice = next;
+    try {
+      localStorage.setItem(key, next);
+      seen = next;
+    } catch {}
+    apply(next);
+  });
+</script>

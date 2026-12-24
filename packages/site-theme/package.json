@@ -1,0 +1,39 @@
+{
+  "name": "@toddysm/site-theme",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared Astro layout, components and precompiled Tailwind CSS for toddysm.github.io and its project sites.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toddysm/toddysm.github.io.git",
+    "directory": "packages/site-theme"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./SiteLayout.astro": "./src/SiteLayout.astro",
+    "./components/*": "./src/components/*",
+    "./styles.css": "./dist/styles.css",
+    "./tailwind.css": "./src/styles/tokens.css"
+  },
+  "files": [
+    "src",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tailwindcss --input src/styles/theme.css --output dist/styles.css --minify",
+    "dev": "tailwindcss --input src/styles/theme.css --output dist/styles.css --watch=always",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "astro": "^7.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}
