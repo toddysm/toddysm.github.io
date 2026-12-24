@@ -43,6 +43,7 @@ const documentTitle = pageTitle ? `${pageTitle} · ${title}` : title;
     >
       Skip to content
     </a>
+    <slot name="before-header" />
     <Header title={title} nav={nav} logo={logo} homeLabel={homeLabel} />
     <main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
       <slot />

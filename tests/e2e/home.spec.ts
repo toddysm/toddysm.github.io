@@ -108,7 +108,10 @@ test('has page metadata and a sitemap and robots.txt that list only portfolio pa
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('Sitemap: https://toddysm.github.io/sitemap-index.xml');
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
-  expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc)).toEqual(['https://toddysm.github.io/']);
+  expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc)).toEqual([
+    'https://toddysm.github.io/',
+    'https://toddysm.github.io/privacy/',
+  ]);
 });
 
 test('shows GitHub status on every card and when it was last updated', async ({ page }) => {

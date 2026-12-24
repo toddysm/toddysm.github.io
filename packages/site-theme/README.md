@@ -6,7 +6,7 @@ Shared Astro layout, components and precompiled Tailwind CSS for https://toddysm
 
 ## What it provides
 
-- `SiteLayout.astro`: page shell with skip link, header, navigation and light/dark toggle. It renders a footer only when the `footer` slot is filled, and accepts extra `<head>` content through the `head` slot.
+- `SiteLayout.astro`: page shell with skip link, header, navigation and light/dark toggle. It renders a footer only when the `footer` slot is filled. It accepts extra `<head>` content through the `head` slot, and content above the header, such as a site's own notice banner, through the `before-header` slot (after the skip link, so the skip link stays the first focus stop).
 - `components/*`: `Header`, `Footer`, `ThemeToggle` and `ThemeScript`. `ThemeToggle` works only with `ThemeScript` in `<head>`; `SiteLayout` includes both. Its optional `label` prop sets the accessible name (default "Dark mode").
 - `styles.css`: precompiled Tailwind CSS. `SiteLayout` imports it automatically.
 - `tailwind.css`: color tokens, Tailwind `@theme` values and a `dark` variant that follows the toggle, for a site's own Tailwind entry (see below).

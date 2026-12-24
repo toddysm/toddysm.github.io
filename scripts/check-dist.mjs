@@ -1,11 +1,16 @@
 // Checks the built site: reserved top-level paths only (never a featured repository's name),
 // sitemaps that list only portfolio pages, no links to unpublished project sites, and no
-// client JavaScript beyond the theme's pre-paint script and toggle.
+// client JavaScript beyond the theme's pre-paint script and toggle. When PUBLIC_GA4_ID is set, one
+// consent script is also allowed; without it, no analytics or consent code may appear at all.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { checkSitemap, checkTopLevel, checkUnpublishedLinks, readProjects } from './lib/dist-checks.mjs';
 
-const MAX_INLINE_SCRIPT_BYTES = 2048;
+const MAX_THEME_SCRIPT_BYTES = 2048;
+// The consent script ships only when analytics is configured.
+const MAX_CONSENT_SCRIPT_BYTES = 5120;
+const ANALYTICS_MARKERS = ['googletagmanager', 'google-analytics', 'analytics.google.com', 'gtag(', 'data-consent', 'Cookie settings'];
+const TEXT_FILE = /\.(?:html|m?js|cjs|css|xml|txt|json|webmanifest|svg)$/;
 const FRAMEWORK_MARKERS = ['react-dom', 'preact', 'svelte', 'vue', 'solid-js'];
 
 const root = resolve(import.meta.dirname, '..');
@@ -13,6 +18,7 @@ const root = resolve(import.meta.dirname, '..');
 const dist = resolve(process.argv[2] ?? join(root, 'dist'));
 const { origin, pages, reserved } = JSON.parse(readFileSync(join(root, 'src', 'site-paths.json'), 'utf8'));
 const projects = readProjects(process.env.PORTFOLIO_PROJECTS_DIR ?? join(root, 'src', 'content', 'projects'));
+const analyticsEnabled = Boolean(process.env.PUBLIC_GA4_ID?.trim());
 const files = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -33,6 +39,15 @@ if (scripts.length > 0) {
   failures.push(`Unexpected JavaScript files: ${scripts.map((file) => relative(dist, file)).join(', ')}`);
 }
 
+if (!analyticsEnabled) {
+  for (const file of files.filter((path) => TEXT_FILE.test(path))) {
+    const text = readFileSync(file, 'utf8');
+    for (const marker of ANALYTICS_MARKERS) {
+      if (text.includes(marker)) failures.push(`${relative(dist, file)}: contains "${marker}" although PUBLIC_GA4_ID isn't set`);
+    }
+  }
+}
+
 for (const file of files.filter((path) => path.endsWith('.html'))) {
   const html = readFileSync(file, 'utf8');
   const name = relative(dist, file);
@@ -45,10 +60,16 @@ for (const file of files.filter((path) => path.endsWith('.html'))) {
       if (body.includes(marker)) failures.push(`${name}: script contains UI framework marker "${marker}"`);
     }
   }
-  const bytes = inline.reduce((total, [, , body]) => total + Buffer.byteLength(body), 0);
-  if (inline.length > 1) failures.push(`${name}: has ${inline.length} scripts; only the theme script is allowed`);
-  if (bytes > MAX_INLINE_SCRIPT_BYTES) {
-    failures.push(`${name}: inline script is ${bytes} bytes (limit ${MAX_INLINE_SCRIPT_BYTES})`);
+  const consent = inline.filter(([, attributes]) => /\bdata-consent-script\b/.test(attributes));
+  const theme = inline.filter(([, attributes]) => !/\bdata-consent-script\b/.test(attributes));
+  const size = (scripts) => scripts.reduce((total, [, , body]) => total + Buffer.byteLength(body), 0);
+  if (theme.length > 1) failures.push(`${name}: has ${theme.length} scripts besides the consent script; only the theme script is allowed`);
+  if (size(theme) > MAX_THEME_SCRIPT_BYTES) {
+    failures.push(`${name}: theme script is ${size(theme)} bytes (limit ${MAX_THEME_SCRIPT_BYTES})`);
+  }
+  if (consent.length > (analyticsEnabled ? 1 : 0)) failures.push(`${name}: has ${consent.length} consent scripts`);
+  if (size(consent) > MAX_CONSENT_SCRIPT_BYTES) {
+    failures.push(`${name}: consent script is ${size(consent)} bytes (limit ${MAX_CONSENT_SCRIPT_BYTES})`);
   }
 }
 
@@ -57,5 +78,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-dist passed: ${files.length} files, reserved top-level paths only, no unpublished project links, no client JavaScript beyond the theme script.`,
+  `check-dist passed: ${files.length} files, reserved top-level paths only, no unpublished project links, no client JavaScript beyond the theme script${analyticsEnabled ? ' and the consent script' : ' and no analytics code'}.`,
 );

@@ -1,0 +1,136 @@
+---
+import PortfolioLayout from '../layouts/PortfolioLayout.astro';
+import { readAnalyticsConfig } from '../lib/analytics-config.mjs';
+import { site } from '../site.config';
+
+const analytics = readAnalyticsConfig();
+const lastUpdated = '2026-12-24';
+const lastUpdatedLabel = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(lastUpdated));
+const issues = 'https://github.com/toddysm/toddysm.github.io/issues';
+---
+
+<PortfolioLayout pageTitle="Privacy" description="What this site collects, why, and how to change your choice.">
+  <article class="max-w-3xl space-y-8" aria-labelledby="privacy-heading">
+    <header>
+      <h1 id="privacy-heading" class="text-3xl font-bold tracking-tight">Privacy</h1>
+      <p class="mt-2 text-sm text-muted">Last updated <time datetime={lastUpdated}>{lastUpdatedLabel}</time></p>
+    </header>
+
+    <section aria-labelledby="who-heading">
+      <h2 id="who-heading" class="text-xl font-semibold">Who runs this site</h2>
+      <p class="mt-2">
+        This site is run by {site.operator}. It is hosted on GitHub Pages, so GitHub processes technical data such as
+        IP addresses to serve it; see the{' '}
+        <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>.
+      </p>
+    </section>
+
+    {
+      analytics.enabled ? (
+        <>
+          <section aria-labelledby="analytics-heading">
+            <h2 id="analytics-heading" class="text-xl font-semibold">Google Analytics</h2>
+            <p class="mt-2">
+              If you accept analytics cookies, this site uses Google Analytics 4 to count visits and see which pages are
+              useful. Nothing is loaded and no cookies are set unless you accept.
+            </p>
+            <p class="mt-2">With your consent, Google Analytics collects:</p>
+            <ul class="mt-2 list-disc space-y-1 pl-6">
+              <li>the pages you view and the page that linked you here</li>
+              <li>your approximate location (country and city), derived from your IP address, which Google Analytics 4 doesn't store</li>
+              <li>your device type, operating system, browser, browser language and screen size</li>
+              <li>when and how long you visit</li>
+              <li>interactions such as scrolling, clicks on links to other sites, file downloads and site search</li>
+            </ul>
+            <p class="mt-2">Google signals and ad personalization are turned off. No advertising cookies are used.</p>
+          </section>
+
+          <section aria-labelledby="cookies-heading">
+            <h2 id="cookies-heading" class="text-xl font-semibold">Cookies</h2>
+            <p class="mt-2">Only if you accept, Google Analytics sets these first-party cookies:</p>
+            <ul class="mt-2 list-disc space-y-1 pl-6">
+              <li><code>_ga</code>: distinguishes visitors; kept for up to 2 years.</li>
+              <li><code>_ga_&lt;ID&gt;</code>: keeps the state of your visit; kept for up to 2 years.</li>
+            </ul>
+            <p class="mt-2">
+              Your choice itself is stored in your browser's local storage, not in a cookie, and is never sent anywhere.
+            </p>
+          </section>
+
+          <section aria-labelledby="basis-heading">
+            <h2 id="basis-heading" class="text-xl font-semibold">Legal basis, processing and retention</h2>
+            <ul class="mt-2 list-disc space-y-1 pl-6">
+              <li>The legal basis is your consent. You can withdraw it at any time.</li>
+              <li>
+                Google processes the data on this site's behalf, as a data processor under Google's data processing
+                terms. Google Analytics data sharing with Google is turned off.
+              </li>
+              <li>
+                The data may be transferred to and processed in countries outside the European Economic Area, including
+                the United States, under the EU-U.S. Data Privacy Framework and the European Commission's Standard
+                Contractual Clauses. See{' '}
+                <a href="https://business.safety.google/privacy/">how Google uses data</a>.
+              </li>
+              <li>
+                Google Analytics keeps event-level data for {site.analyticsRetention} after it's collected, and user-level
+                data linked to cookies or other identifiers for {site.analyticsRetention} after your most recent visit.
+                After that, Google deletes it automatically in a monthly clean-up. Aggregated reports that don't identify
+                you are kept longer.
+              </li>
+            </ul>
+          </section>
+        </>
+      ) : (
+        <section aria-labelledby="analytics-heading">
+          <h2 id="analytics-heading" class="text-xl font-semibold">No analytics</h2>
+          <p class="mt-2">This site doesn't use analytics or tracking, and it sets no cookies.</p>
+        </section>
+      )
+    }
+
+    <section id="cookie-settings" aria-labelledby="choice-heading">
+      <h2 id="choice-heading" class="text-xl font-semibold">Your choices</h2>
+      {
+        analytics.enabled ? (
+          <p class="mt-2">
+            Use <a href="/privacy/#cookie-settings" data-consent-settings>Cookie settings</a> (also at the bottom of
+            every page) to accept or reject analytics cookies at any time. Rejecting deletes the analytics cookies and stops
+            Google Analytics on this site. You can also clear this site's cookies and storage in your browser.
+          </p>
+        ) : (
+          <p class="mt-2">There's nothing to opt out of.</p>
+        )
+      }
+      <p class="mt-2">
+        Your light or dark mode choice is stored in your browser's local storage and is never sent anywhere.
+      </p>
+    </section>
+
+    <section aria-labelledby="contact-heading">
+      <h2 id="contact-heading" class="text-xl font-semibold">Questions and requests</h2>
+      <p class="mt-2">
+        For general questions about this site, <a href={issues}>open an issue on GitHub</a>.{' '}
+        <strong>Don't post personal information in a GitHub issue</strong>; issues are public.
+      </p>
+      {
+        analytics.enabled && (
+          <p class="mt-2">
+            You have the right to access, correct or delete your data, to restrict its processing, and to data
+            portability. Withdrawing consent doesn't affect the lawfulness of processing before you withdrew it.
+            Google Analytics data is pseudonymous, so a request may need the client ID stored in your <code>_ga</code>{' '}
+            cookie. If you want to ask for access to or deletion of your data, note that value before you reject analytics
+            cookies, because rejecting deletes the cookie. You also have the right to lodge a complaint with a data
+            protection supervisory authority.
+          </p>
+        )
+      }
+      {
+        analytics.contact && (
+          <p class="mt-2">
+            To exercise your data rights, contact <a href={analytics.contact.href}>{analytics.contact.label}</a>.
+          </p>
+        )
+      }
+    </section>
+  </article>
+</PortfolioLayout>
