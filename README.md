@@ -1,6 +1,6 @@
 # toddysm.github.io
 
-Source for [toddysm.github.io](https://toddysm.github.io/), the portfolio of Toddy Mladenov's open source projects. Each project gets a card with links to its repository, docs and contribution guide, plus its GitHub status (open issues and pull requests, contributors, latest release and last commit), refreshed when the site is rebuilt, at least daily.
+Source for [toddysm.github.io](https://toddysm.github.io/), the portfolio of Toddy Mladenov's open source projects. Each project gets a card with links to its repository, docs and contribution guide, plus its GitHub status (open issues and pull requests, contributors, latest release and last commit), refreshed whenever the site is rebuilt, normally daily.
 
 This repository also contains the shared theme, `@toddysm/site-theme`, which the portfolio and the project sites use for a common look and a shared light/dark mode. Each project publishes its own site from its own repository under `https://toddysm.github.io/<repo>/`. This repository never publishes those paths.
 

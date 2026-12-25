@@ -2,6 +2,8 @@
 
 Every change reaches `main` through a pull request that passes CI, and every merge to `main` deploys the live site (after the one-time [Pages cutover](deployment.md#switch-the-pages-source-one-time-cutover)). This guide covers the everyday flow, previewing a pull request, and integration branches for larger changes that take several pull requests.
 
+The commands use Git and the [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`, and need push access to this repository.
+
 ## Make a change
 
 1. Create a feature branch from the latest `main`:
@@ -54,13 +56,13 @@ When all its checks pass, CI builds the site for the pull request the same way a
 
 You can also download `site-dist` from the run's **Summary** page on GitHub.
 
-If tests fail in CI, the run keeps a `playwright-results` artifact instead. It has Playwright's HTML report and, for each test that failed again on its retry, a trace.
+If the browser tests fail in CI, the run keeps a `playwright-results` artifact instead, with Playwright's HTML report and a trace for each test that was retried.
 
 ## Larger changes: integration branches
 
 Use an integration branch when a change needs several pull requests that shouldn't reach the live site one at a time, such as a redesign. An integration branch is named `integration/<name>`. It runs the same CI as `main`, but never deploys.
 
-Once the rulesets are active, integration branches accept neither force pushes nor direct pushes; every change goes through a pull request.
+Once the rulesets are active, integration branches accept neither force pushes nor direct pushes. You create the branch with a push, and every later change goes through a pull request.
 
 ### Create the branch
 

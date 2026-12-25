@@ -104,6 +104,16 @@ Both values must be `true`. To turn merge commits on, run `gh repo edit toddysm/
 
 3. Run the command from step 1 again. It should list `main` and `integration branches`, both `active`.
 
+4. Check that a new integration branch can still be created with a push, then delete it:
+
+   ```sh
+   git fetch origin
+   git push origin origin/main:refs/heads/integration/ruleset-check
+   git push origin --delete integration/ruleset-check
+   ```
+
+   If the first push is rejected, the integration ruleset also blocks branch creation; update it before anyone needs an integration branch.
+
 To change a rule later, update the JSON file through a pull request, then apply it to the existing ruleset with its ID from step 1:
 
 ```sh
@@ -143,11 +153,11 @@ Dependabot (`.github/dependabot.yml`) checks every week for updates to the npm p
 
 To handle a Dependabot pull request:
 
-1. Wait for **Validate** to pass. CI runs the full test suite and builds the preview artifact.
+1. Wait for **Validate** to pass. CI runs the full test suite and builds the preview artifact. If the pull request is out of date with `main`, comment `@dependabot rebase` and wait for **Validate** again. Don't use **Update branch**; Dependabot stops maintaining a pull request that someone else changed.
 2. For a major update, read the release notes for breaking changes. Check out the branch, run `npm run validate`, and [preview the site](development-workflow.md#preview-a-pull-request).
 3. Squash-merge it. Merging deploys the site, so check the deployment afterwards.
 
 If an update breaks the build, tell Dependabot to skip it with a comment on its pull request, and open an issue to track the fix:
 
-- On a single-dependency pull request (a major update): `@dependabot ignore this major version`
-- On a grouped minor and patch pull request, name the dependency: `@dependabot ignore <dependency-name> minor version`, or `@dependabot ignore <dependency-name>` to skip all its updates
+- On a pull request for one dependency: `@dependabot ignore this major version`, `@dependabot ignore this minor version` or `@dependabot ignore this patch version`, whichever matches the update
+- On a grouped minor and patch pull request, name the dependency: `@dependabot ignore <dependency-name> minor version` or `@dependabot ignore <dependency-name> patch version`, or `@dependabot ignore <dependency-name>` to skip all its updates

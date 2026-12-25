@@ -5,6 +5,7 @@ Each card on the portfolio comes from one JSON file in `src/content/projects/`. 
 ## Before you start
 
 - Set up the repository and check that `npm run dev` works. See the [quick start](../README.md#quick-start).
+- Install the [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`. You also need push access to this repository; without it, fork the repository and push your branch to the fork.
 - Have the project's GitHub repository (`owner/name`), a one-sentence description, a link to its current documentation and a link to its contribution guide.
 
 ## Add a project
@@ -50,8 +51,8 @@ Each card on the portfolio comes from one JSON file in `src/content/projects/`. 
 
    ```sh
    npm run validate
-   git add src/content/projects/<project>.json
-   git commit -m "Add <project> to the portfolio"
+   git add src/content/projects/
+   git commit -m "<describe the change, for example: Add Example to the portfolio>"
    git push -u origin HEAD
    gh pr create --base main
    ```
@@ -82,8 +83,8 @@ When the project publishes its site at `https://toddysm.github.io/<repo>/`, poin
    "pagesLive": true
    ```
 
-   `pagesUrl` must be exactly `https://toddysm.github.io/<repo name>/`, with the trailing slash. While `pagesLive` is `false`, the build rejects any link to that address, so the portfolio never links to a site that doesn't exist yet.
+   `pagesUrl` must be exactly `https://toddysm.github.io/<repo name>/`, with the trailing slash. While `pagesLive` is `false`, the build and `npm run check:dist` reject links to that address, so the portfolio never links to a site that doesn't exist yet.
 
 3. Follow steps 3–5 above.
 
-To go back to the fallback docs, set `pagesLive` to `false`. If `contributeUrl`, `newsUrl` or `guidesUrl` point to the project site, change them back to addresses outside it at the same time, or the build fails. Then follow steps 3–5.
+To go back to the fallback docs, set `pagesLive` to `false` on a new branch (step 1 above). If `contributeUrl`, `newsUrl` or `guidesUrl` point to the project site, change them back to addresses outside it at the same time, or the build fails. Then follow steps 3–5.

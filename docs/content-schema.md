@@ -56,7 +56,7 @@ While `pagesLive` is `false`, `contributeUrl`, `newsUrl` and `guidesUrl` must no
 | Setting | Purpose |
 | --- | --- |
 | `title`, `description` | Site title and default page description |
-| `logo` | Header logo: `src` (relative to the site root) and `alt`. Optional: `srcDark` for dark mode, and `width` and `height` (the image's intrinsic size, default 32) for a logo that isn't square. The logo renders 32 px tall. |
+| `logo` | Header logo. Required: `src`, a site-relative, root-absolute or external URL. Optional: `alt` (leave empty when the logo sits next to the site title), `srcDark` for dark mode, and `width` and `height` (the image's intrinsic size, default 32) for a logo that isn't square. The logo renders 32 px tall. |
 | `icons` | Favicon and touch icon `<link>` elements; the files are in `public/` |
 | `nav` | Header navigation links (`label`, `href`) |
 | `personalSite` | Link to toddysm.com, listed first under **Elsewhere** |

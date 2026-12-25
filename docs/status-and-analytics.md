@@ -32,12 +32,13 @@ During `npm run dev`, the dev server fetches the status on the first page load a
 
 Without a token, GitHub's API allows only a small number of requests per IP address, and its search API has its own, lower limit; see [GitHub's rate limits](https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api). Building several times in a short time locally may therefore show **Unavailable**.
 
-To raise the limits, build with a token in `GITHUB_TOKEN`. All the data is public, so use a token that can only read public data, for example a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** read-only access. Every package that runs during the build can read the environment, so don't use a token with wider access. To keep the token out of your shell history, paste it at a prompt:
+To raise the limits, build with a token in `GITHUB_TOKEN`. All the data is public, so use a token that can only read public data, for example a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** read-only access. Every package that runs during the build can read the environment, so don't use a token with wider access. Keep the token out of your shell history and limit it to the build: this command waits for you to paste the token (nothing is shown) and press Enter, then builds with it in a subshell:
 
 ```sh
-read -rs GITHUB_TOKEN && export GITHUB_TOKEN
-npm run build
+( read -rs GITHUB_TOKEN && export GITHUB_TOKEN && npm run build )
 ```
+
+Don't export it in your main shell. Other commands would see it too, and the GitHub CLI would use it instead of your own sign-in.
 
 The build sends the token only to `https://api.github.com`, or to a loopback test server, never to any other host. In GitHub Actions, the workflows pass the workflow's own read-only token automatically.
 
@@ -73,11 +74,11 @@ Before setting the variables:
 
 If you change the retention in GA4, change `analyticsRetention` to match.
 
-The variables take effect at the next deployment; run the deploy workflow to apply them right away. See [deployment](deployment.md#what-triggers-a-deployment).
+Set `PUBLIC_PRIVACY_CONTACT` before `PUBLIC_GA4_ID`; any build that runs in between with only the ID fails. The variables take effect at the next deployment; run the deploy workflow to apply them right away. See [deployment](deployment.md#what-triggers-a-deployment).
 
 ### Turning analytics off
 
-Delete both variables and redeploy. The rebuilt site contains no analytics or consent code. Because the consent script is gone too, the site no longer deletes `_ga` cookies; visitors' existing cookies stay until they expire or are cleared.
+Delete `PUBLIC_GA4_ID` first (that alone turns analytics off), then `PUBLIC_PRIVACY_CONTACT` if you no longer need it, and redeploy. The rebuilt site contains no analytics or consent code. Because the consent script is gone too, the site no longer deletes `_ga` cookies; visitors' existing cookies stay until they expire or are cleared.
 
 ### What visitors see
 
