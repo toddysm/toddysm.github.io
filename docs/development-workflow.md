@@ -96,7 +96,13 @@ git push -u origin HEAD
 gh pr create --base integration/<name> --title "Sync integration/<name> with main"
 ```
 
-Merge the sync pull request with **Create a merge commit**, not squash. The merge commit is what makes `main`'s commits part of the integration branch's history; without it, the final pull request into `main` can never be up to date. If a sync was squashed by mistake, the fix is another sync merged with a merge commit.
+After **Validate** passes, merge it with a merge commit and delete the sync branch, locally and on GitHub:
+
+```sh
+gh pr merge <pr-number> --merge --delete-branch
+```
+
+Use a merge commit (**Create a merge commit** on GitHub), not squash. The merge commit is what makes `main`'s commits part of the integration branch's history; without it, the final pull request into `main` can never be up to date. If a sync was squashed by mistake, the fix is another sync merged with a merge commit.
 
 If the integration branch moves before the sync pull request merges, update the sync branch with `git merge origin/integration/<name>` (after `git fetch origin`) and push it.
 
@@ -104,7 +110,7 @@ Don't open the sync pull request with `main` itself as the head branch. Once the
 
 ### Merge it into main
 
-1. Sync the integration branch with the latest `main` as above, so its pull request into `main` is up to date.
+1. If `main` has moved since the last sync, sync first, so the pull request into `main` is up to date. To check, run `git fetch origin`, then `git merge-base --is-ancestor origin/main origin/integration/<name>`. It exits with status 0 when no sync is needed.
 2. Open the pull request:
 
    ```sh
@@ -113,7 +119,7 @@ Don't open the sync pull request with `main` itself as the head branch. Once the
 
 3. After it passes **Validate** and the review comments are resolved, squash-merge it. The site deploys.
 
-If `main` moves before the merge, sync again.
+If `main` moves before the merge, sync again. Don't use GitHub's **Update branch** button on this pull request: it pushes directly to the integration branch, which accepts changes only through pull requests.
 
 ### Delete it
 
