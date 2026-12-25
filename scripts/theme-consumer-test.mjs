@@ -142,7 +142,7 @@ async function checkLogos(dist) {
       const page = await context.newPage();
       await page.goto(url);
       const visible = await page.locator('header img').evaluateAll((images) =>
-        images.filter((image) => getComputedStyle(image).display !== 'none').map((image) => image.getAttribute('src')),
+        images.filter((image) => globalThis.getComputedStyle(image).display !== 'none').map((image) => image.getAttribute('src')),
       );
       check(
         visible.length === 1 && visible[0] === `${BASE}${expected}`,

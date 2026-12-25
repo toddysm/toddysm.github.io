@@ -1,0 +1,97 @@
+# Builds and deploys the portfolio to GitHub Pages from main: on every push to main, daily (to
+# refresh the build-time GitHub status) and on manual dispatch. Only dist/ is deployed.
+#
+# The deploy job runs only for main and only when the repository's Pages source is "GitHub Actions"
+# (build type "workflow"). Before the owner switches the source, and for manual runs on any other
+# branch, runs build and check the site and skip the deployment, so the live site is unchanged.
+name: Deploy site
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# Only main joins the shared pages group. Manual runs on other branches never deploy, so they can't
+# hold up or cancel a pending main deployment.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('deploy-check-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      deploy: ${{ steps.source.outputs.deploy }}
+    env:
+      PUBLIC_GA4_ID: ${{ vars.PUBLIC_GA4_ID }}
+      PUBLIC_PRIVACY_CONTACT: ${{ vars.PUBLIC_PRIVACY_CONTACT }}
+    steps:
+      - name: Decide whether to deploy
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build_type="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)"
+          test -n "$build_type"
+          deploy=false
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::warning::Only main deploys. $GITHUB_REF is built and checked but not deployed."
+          elif [ "$build_type" != workflow ]; then
+            echo "::warning::The Pages source is still a branch (build type: $build_type). The site is built and checked but not deployed."
+          else
+            deploy=true
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No dependency cache: production builds don't trust cache entries saved by other runs.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run build
+
+      - name: Check the built site
+        run: npm run check:dist
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: steps.source.outputs.deploy == 'true'
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.source.outputs.deploy == 'true'
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write # deploy the Pages artifact
+      id-token: write # prove the deployment's origin to Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
