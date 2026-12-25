@@ -5,7 +5,7 @@ Each card on the portfolio comes from one JSON file in `src/content/projects/`. 
 ## Before you start
 
 - Set up the repository and check that `npm run dev` works. See the [quick start](../README.md#quick-start).
-- Install the [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`. You also need push access to this repository; without it, fork the repository and push your branch to the fork.
+- Install the [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`. You also need push access to this repository.
 - Have the project's GitHub repository (`owner/name`), a one-sentence description, a link to its current documentation and a link to its contribution guide.
 
 ## Add a project
