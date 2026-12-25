@@ -1,0 +1,83 @@
+# How GitHub status and analytics work
+
+The portfolio is a static site: everything on it is computed when it's built. This article explains where the GitHub status on each project card comes from, what **Unavailable** means, and how optional Google Analytics and the consent banner work.
+
+## GitHub status
+
+When the site is built, it asks the GitHub REST API for five values per project:
+
+| Value | Source |
+| --- | --- |
+| Open issues | Issue search: `repo:<repo> is:issue is:open` |
+| Open pull requests | Issue search: `repo:<repo> is:pr is:open` |
+| Contributors | The repository's contributors list |
+| Latest release | The repository's latest release. A repository without releases shows **No release yet**. |
+| Last commit | Date of the latest commit on the default branch |
+
+Above the cards, **GitHub status updated** shows when the values were fetched, in UTC.
+
+### What "Unavailable" means
+
+Each value is fetched on its own. If a request fails, that value shows **Unavailable**; it never shows as 0, and the build still succeeds. Common reasons are rate limiting, a network error, a 10-second timeout or an unexpected response. Each request is tried at most twice, and never retried after an HTTP 403 or 429 response. The build log names each value that's unavailable and why, for example `[status] toddysm/regshape openIssues unavailable: HTTP 403 (rate limited)`.
+
+If no value could be fetched at all, for example when building offline, the line above the cards changes to **GitHub status couldn't be fetched; last checked** with the time.
+
+### How the status stays current
+
+The status changes only when the site is rebuilt. The deploy workflow rebuilds on every push to `main` and every day at 06:23 UTC, so the status is never more than about a day old. See [deployment](deployment.md#what-triggers-a-deployment).
+
+During `npm run dev`, the dev server fetches the status on the first page load and reuses it while it runs.
+
+### The optional token
+
+Without a token, GitHub allows only a few unauthenticated requests per hour, and the search API has a much lower limit. Building more than once in a short time locally may therefore show **Unavailable**. To raise the limits, set `GITHUB_TOKEN` in your shell before building:
+
+```sh
+GITHUB_TOKEN="$(gh auth token)" npm run build
+```
+
+The token needs no scopes; all the data is public. The build sends it only to `https://api.github.com`, or to a loopback test server, never to any other host. In GitHub Actions, the workflows pass the workflow's own read-only token automatically.
+
+## Analytics and consent
+
+Analytics is off unless the site is built with a Google Analytics 4 (GA4) measurement ID. Without one, the built pages contain no analytics or consent code at all, and `npm run check:dist` fails if any appears.
+
+### Turning analytics on
+
+Two build settings control analytics. In GitHub, they're repository variables (**Settings** → **Secrets and variables** → **Actions** → **Variables**); the deploy workflow and the CI preview build both read them.
+
+| Variable | Value |
+| --- | --- |
+| `PUBLIC_GA4_ID` | The measurement ID, in the form `G-XXXXXXXXXX` |
+| `PUBLIC_PRIVACY_CONTACT` | An email address or `https://` URL for data-rights requests. It appears on the privacy page. |
+
+The build fails if `PUBLIC_GA4_ID` is malformed, or if it's set without `PUBLIC_PRIVACY_CONTACT`.
+
+Before setting the variables:
+
+1. Review the privacy page text (`src/pages/privacy.astro`) with analytics enabled. To preview it locally, run `PUBLIC_GA4_ID=G-TEST1234 PUBLIC_PRIVACY_CONTACT=you@example.com npm run dev`.
+2. Apply the GA4 settings that the privacy page states. They're listed in the comment above `analyticsRetention` in `src/site.config.ts`:
+   - **Property settings** → **Data retention**: event data and user data both set to the `analyticsRetention` value, with **Reset user data on new activity** on.
+   - **Property settings** → **Data collection**: Google signals and ads personalization off.
+   - **Account settings** → **Data sharing settings**: every option off.
+   - **Account settings**: Google's data processing terms accepted.
+
+If you change the retention in GA4, change `analyticsRetention` to match.
+
+### What visitors see
+
+With analytics on, a banner above the header asks whether the site may use analytics cookies. Visitors can accept or reject.
+
+- **Before a choice, or after Reject:** gtag.js isn't requested and no cookies are set. The site uses Google Consent Mode v2 in its basic form: every consent type starts as denied.
+- **After Accept:** gtag.js loads, and only `analytics_storage` is granted. Advertising consent is never granted.
+- **Changing the choice:** **Cookie settings**, in the footer and on the privacy page, reopens the banner. Withdrawing consent deletes the `_ga` cookies and reloads the page, so nothing more is sent.
+
+The choice is stored in the browser's `localStorage` under `toddysm-analytics-consent`, together with the privacy policy version. A change in one tab applies to the site's other open tabs.
+
+## Updating the privacy page
+
+The privacy page is `src/pages/privacy.astro`. Its text adapts to whether analytics is on.
+
+1. Edit the page and set `lastUpdated` near the top of the file to today's date (`YYYY-MM-DD`).
+2. If the change is material, for example new data collected or a new purpose, increase `CONSENT_POLICY_VERSION` in `src/lib/consent.ts` by one. Visitors whose stored choice has an older version have their `_ga` cookies cleared and are asked again.
+3. Validate and open a pull request as usual; see the [development workflow](development-workflow.md).
