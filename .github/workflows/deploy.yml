@@ -16,8 +16,10 @@ on:
 
 permissions: {}
 
+# Only main joins the shared pages group. Manual runs on other branches never deploy, so they can't
+# hold up or cancel a pending main deployment.
 concurrency:
-  group: pages
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('deploy-check-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
