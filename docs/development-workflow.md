@@ -102,7 +102,7 @@ After **Validate** passes, merge it with a merge commit and delete the sync bran
 gh pr merge <pr-number> --merge --delete-branch
 ```
 
-Use a merge commit (**Create a merge commit** on GitHub), not squash. The merge commit is what makes `main`'s commits part of the integration branch's history; without it, the final pull request into `main` can never be up to date. If a sync was squashed by mistake, the fix is another sync merged with a merge commit.
+Use a merge commit (**Create a merge commit** on GitHub), not squash. This needs the repository to allow merge commits; see [branch rulesets](deployment.md#branch-rulesets). The merge commit is what makes `main`'s commits part of the integration branch's history; without it, the final pull request into `main` can never be up to date. If a sync was squashed by mistake, the fix is another sync merged with a merge commit.
 
 If the integration branch moves before the sync pull request merges, update the sync branch with `git merge origin/integration/<name>` (after `git fetch origin`) and push it.
 
@@ -117,16 +117,20 @@ Don't open the sync pull request with `main` itself as the head branch. Once the
    gh pr create --base main --head integration/<name>
    ```
 
-3. After it passes **Validate** and the review comments are resolved, squash-merge it. The site deploys.
+3. After it passes **Validate** and the review comments are resolved, squash-merge it and delete the integration branch, locally and on GitHub. The site deploys.
+
+   ```sh
+   gh pr merge <pr-number> --squash --delete-branch
+   ```
 
 If `main` moves before the merge, sync again. Don't use GitHub's **Update branch** button on this pull request: it pushes directly to the integration branch, which accepts changes only through pull requests.
 
 ### Delete it
 
-After the merge, delete the integration branch on GitHub, and locally if you have a copy:
+`gh pr merge --delete-branch` in the previous step already deletes the integration branch. If you merged on GitHub instead, delete it there (or with `git push origin --delete integration/<name>`), then delete your local copy, if you have one:
 
 ```sh
-git push origin --delete integration/<name>
+git switch main
 git branch -D integration/<name>
 ```
 

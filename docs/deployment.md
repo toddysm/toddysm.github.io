@@ -79,7 +79,13 @@ To undo the switch before step 4, set **Source** back to **Deploy from a branch*
 
 The rules for `main` and `integration/**` are defined in `.github/rulesets/main.json` and `.github/rulesets/integration.json`; [the development workflow](development-workflow.md#branch-protection) summarizes them. GitHub doesn't read these files on its own; the repository owner applies them.
 
-Before applying them, check that **Settings** → **General** → **Pull Requests** allows both **merge commits** and **squash merging**. A ruleset can only narrow the merge methods the repository allows, and integration branches need merge commits for syncs. `main`'s ruleset still allows only squash.
+Before applying them, check that the repository allows both merge commits and squash merging (**Settings** → **General** → **Pull Requests**). A ruleset can only narrow the merge methods the repository allows, and integration branches need merge commits for syncs. `main`'s ruleset still allows only squash.
+
+```sh
+gh repo view toddysm/toddysm.github.io --json mergeCommitAllowed,squashMergeAllowed
+```
+
+Both values must be `true`. To turn merge commits on, run `gh repo edit toddysm/toddysm.github.io --enable-merge-commit`.
 
 1. Check that the rulesets don't exist yet. Running the commands below twice creates duplicates.
 
