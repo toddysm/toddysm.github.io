@@ -49,13 +49,29 @@ jobs:
       - name: Test
         run: npm test
 
-      # Built like the deploy, except that analytics stays off: repository variables aren't passed here.
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # Built like the deploy, with the same repository variables. The tests above use their own fixed
+      # settings.
       - name: Build the site
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PUBLIC_GA4_ID: ${{ vars.PUBLIC_GA4_ID }}
+          PUBLIC_PRIVACY_CONTACT: ${{ vars.PUBLIC_PRIVACY_CONTACT }}
         run: npm run build
 
       - name: Check the built site
+        env:
+          PUBLIC_GA4_ID: ${{ vars.PUBLIC_GA4_ID }}
         run: npm run check:dist
 
       - name: Upload the built site
