@@ -14,6 +14,7 @@
     "build": "npm run build:theme && astro build",
     "preview": "astro preview",
     "check": "npm run build:theme && astro check",
+    "lint": "eslint .",
     "check:dist": "node scripts/check-dist.mjs",
     "test:unit": "vitest run",
     "pretest:e2e": "playwright install chromium",
@@ -21,7 +22,7 @@
     "pretest:consumer": "playwright install chromium",
     "test:consumer": "node scripts/theme-consumer-test.mjs",
     "test": "npm run test:unit && npm run test:e2e && npm run check:dist && npm run test:consumer",
-    "validate": "npm ci && npm run check && npm test && npm run build"
+    "validate": "npm ci && npm run lint && npm run check && npm test && npm run build"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
@@ -33,9 +34,14 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "globals": "^17.15.0",
     "typescript": "^6.0.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
 }
