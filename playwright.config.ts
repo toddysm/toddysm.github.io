@@ -7,8 +7,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: `http://localhost:${port}` },
+  // In CI, also write an HTML report; with the trace from each retried test, CI keeps it when tests fail.
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL: `http://localhost:${port}`, trace: 'on-first-retry' },
   projects: [
     { name: 'chromium', testIgnore: /analytics\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     {
