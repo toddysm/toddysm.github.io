@@ -16,7 +16,7 @@ Each workflow grants only the permissions its jobs need. Third-party actions are
 
 The **Deploy site** workflow has two jobs:
 
-- **build** decides whether to deploy, installs the dependencies, builds with the workflow token (for GitHub status) and the `PUBLIC_GA4_ID` and `PUBLIC_PRIVACY_CONTACT` repository variables, and runs `check:dist`.
+- **build** decides whether to deploy, installs the dependencies, builds with the workflow token (for GitHub status) and the [`PUBLIC_GA4_ID` and `PUBLIC_PRIVACY_CONTACT` repository variables](status-and-analytics.md#turning-analytics-on), and runs `check:dist`.
 - **deploy** publishes `dist/` to GitHub Pages.
 
 The **deploy** job runs only when both are true:
@@ -47,7 +47,7 @@ gh workflow run deploy.yml --ref main
 
 2. Open https://toddysm.github.io/ and https://toddysm.github.io/privacy/. Check that **GitHub status updated** shows the run's time.
 
-3. Check that the project sites under `/<repo>/` still load, for example https://toddysm.github.io/regshape/. The portfolio never publishes those paths, and `check:dist` fails the build if it would.
+3. Check that any live project site under `/<repo>/` still loads. The portfolio never publishes those paths, and `check:dist` fails the build if it would.
 
 ## Roll back
 
@@ -62,29 +62,49 @@ git push -u origin HEAD
 gh pr create --base main
 ```
 
-Merging the revert deploys the previous version. For a faster temporary fix, you can re-run the last good **Deploy site** run (**Re-run all jobs**). It rebuilds that run's commit, but the next push or daily run deploys `main` again, so still revert the change.
+Merging the revert deploys the previous version. For a faster temporary fix, you can re-run the last good **Deploy site** run (**Re-run all jobs**), if it's less than 30 days old; GitHub doesn't re-run older runs. The re-run rebuilds that run's commit, but the next push or daily run deploys `main` again, so still revert the change.
 
 ## Switch the Pages source (one-time cutover)
 
 Until this switch, GitHub Pages builds the site from the `main` branch root, which serves a placeholder page. The repository owner switches it in a chosen window:
 
-1. In **Settings** → **Pages** → **Build and deployment**, set **Source** to **GitHub Actions**.
+1. In **Settings** → **Pages** → **Build and deployment**, set **Source** to **GitHub Actions**. Check that `gh api repos/toddysm/toddysm.github.io/pages --jq .build_type` prints `workflow`; until it does, deploy runs skip the deployment.
 2. Run the workflow: `gh workflow run deploy.yml --ref main`.
-3. [Verify the deployment](#verify-a-deployment). Check that `gh api repos/toddysm/toddysm.github.io/pages --jq .build_type` prints `workflow`.
+3. [Verify the deployment](#verify-a-deployment).
 4. In a follow-up pull request, remove the placeholder `index.html` and `.nojekyll` from the repository root. Don't remove them before the switch: while Pages builds from the branch, removing `.nojekyll` would make Jekyll rebuild the live site.
 
-To undo the switch, set **Source** back to **Deploy from a branch**, with `main` and `/ (root)`.
+To undo the switch before step 4, set **Source** back to **Deploy from a branch**, with `main` and `/ (root)`; Pages serves the placeholder again. After step 4, first restore `index.html` and `.nojekyll` by reverting the follow-up pull request, then switch the source back. Otherwise Jekyll would publish the repository's files. To undo a bad deployment rather than the switch, [roll back](#roll-back) instead.
 
 ## Branch rulesets
 
-The rules for `main` and `integration/**` are defined in `.github/rulesets/main.json` and `.github/rulesets/integration.json`; [the development workflow](development-workflow.md#branch-protection) summarizes them. GitHub doesn't read these files on its own. The repository owner applies them once:
+The rules for `main` and `integration/**` are defined in `.github/rulesets/main.json` and `.github/rulesets/integration.json`; [the development workflow](development-workflow.md#branch-protection) summarizes them. GitHub doesn't read these files on its own; the repository owner applies them.
+
+Before applying them, check that **Settings** → **General** → **Pull Requests** allows both **merge commits** and **squash merging**. A ruleset can only narrow the merge methods the repository allows, and integration branches need merge commits for syncs. `main`'s ruleset still allows only squash.
+
+1. Check that the rulesets don't exist yet. Running the commands below twice creates duplicates.
+
+   ```sh
+   gh api repos/toddysm/toddysm.github.io/rulesets --jq '.[] | "\(.id) \(.name) \(.enforcement)"'
+   ```
+
+2. Apply them:
+
+   ```sh
+   gh api -X POST repos/toddysm/toddysm.github.io/rulesets --input .github/rulesets/main.json
+   gh api -X POST repos/toddysm/toddysm.github.io/rulesets --input .github/rulesets/integration.json
+   ```
+
+   You can also import them under **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**.
+
+3. Run the command from step 1 again. It should list `main` and `integration branches`, both `active`.
+
+To change a rule later, update the JSON file through a pull request, then apply it to the existing ruleset with its ID from step 1:
 
 ```sh
-gh api -X POST repos/toddysm/toddysm.github.io/rulesets --input .github/rulesets/main.json
-gh api -X POST repos/toddysm/toddysm.github.io/rulesets --input .github/rulesets/integration.json
+gh api -X PUT repos/toddysm/toddysm.github.io/rulesets/<id> --input .github/rulesets/<file>.json
 ```
 
-You can also import them under **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**. To change a rule later, update the JSON file through a pull request, then apply it to the existing ruleset. To find the ruleset ID, run `gh api repos/toddysm/toddysm.github.io/rulesets`. Then run `gh api -X PUT repos/toddysm/toddysm.github.io/rulesets/<id> --input <file>`.
+To remove a ruleset, run `gh api -X DELETE repos/toddysm/toddysm.github.io/rulesets/<id>`.
 
 ## When the daily refresh stops
 
@@ -121,4 +141,7 @@ To handle a Dependabot pull request:
 2. For a major update, read the release notes for breaking changes. Check out the branch, run `npm run validate`, and [preview the site](development-workflow.md#preview-a-pull-request).
 3. Squash-merge it. Merging deploys the site, so check the deployment afterwards.
 
-If an update breaks the build, comment `@dependabot ignore this major version` (or `minor`/`patch`) on its pull request to skip it, and open an issue to track the fix.
+If an update breaks the build, tell Dependabot to skip it with a comment on its pull request, and open an issue to track the fix:
+
+- On a single-dependency pull request (a major update): `@dependabot ignore this major version`
+- On a grouped minor and patch pull request, name the dependency: `@dependabot ignore <dependency-name> minor version`, or `@dependabot ignore <dependency-name>` to skip all its updates

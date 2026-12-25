@@ -9,13 +9,14 @@ Each card on the portfolio comes from one JSON file in `src/content/projects/`. 
 
 ## Add a project
 
-1. Create a branch:
+1. Create a branch from the latest `main`:
 
    ```sh
+   git fetch origin
    git switch -c feature/add-<project> origin/main
    ```
 
-2. Create `src/content/projects/<project>.json`. The file name (without `.json`) becomes the card's ID, so use lowercase letters, digits and hyphens. For example:
+2. Create `src/content/projects/<project>.json`. The file name (without `.json`) becomes the entry's ID, so use lowercase letters, digits and hyphens. For example:
 
    ```json
    {
@@ -36,30 +37,45 @@ Each card on the portfolio comes from one JSON file in `src/content/projects/`. 
 
 3. Preview it. With `npm run dev` running, open http://localhost:4321/ and check the new card, including its GitHub status.
 
-4. Check that the site builds and passes the built-site check:
+4. Stop the dev server (Ctrl+C). Then check that the site builds and passes the built-site check:
 
    ```sh
    npm run build
    npm run check:dist
    ```
 
-   The build fails with a message naming the file and field if an entry breaks a rule, for example a missing field, a duplicate `order` or a link to a project site that isn't live yet.
+   If an entry breaks a rule, the build fails with a message naming the entry and field, for example a missing field, a duplicate `order` or a link to a project site that isn't live yet.
 
-5. Run `npm run validate`. Then commit, push and open a pull request into `main`. CI runs the same checks and attaches a preview of the built site; see [pull request previews](development-workflow.md#preview-a-pull-request).
+5. Run the full validation, then commit, push and open a pull request into `main`:
+
+   ```sh
+   npm run validate
+   git add src/content/projects/<project>.json
+   git commit -m "Add <project> to the portfolio"
+   git push -u origin HEAD
+   gh pr create --base main
+   ```
+
+   CI runs the same checks and attaches a preview of the built site. See [make a change](development-workflow.md#make-a-change) and [preview a pull request](development-workflow.md#preview-a-pull-request).
 
 ## Change or remove a project
 
 - **Change:** edit the project's JSON file. To reorder cards, change the `order` values; they must stay unique.
 - **Remove:** delete the project's JSON file. The project's own site under `/<repo>/` is unaffected; this repository never publishes that path.
 
-Then follow steps 3–5 above.
+Do this on a new branch (step 1 above), then follow steps 3–5.
 
 ## Link to the project's own site
 
 When the project publishes its site at `https://toddysm.github.io/<repo>/`, point the card's **Docs** link to it:
 
-1. Check that the project site is live at that address.
-2. Add these fields to the project's JSON file:
+1. Check that the project site is live. This command should report `HTTP/2 200`:
+
+   ```sh
+   curl -sSI https://toddysm.github.io/<repo>/ | head -1
+   ```
+
+2. On a new branch (step 1 above), add these fields to the project's JSON file:
 
    ```json
    "pagesUrl": "https://toddysm.github.io/example/",
@@ -68,6 +84,6 @@ When the project publishes its site at `https://toddysm.github.io/<repo>/`, poin
 
    `pagesUrl` must be exactly `https://toddysm.github.io/<repo name>/`, with the trailing slash. While `pagesLive` is `false`, the build rejects any link to that address, so the portfolio never links to a site that doesn't exist yet.
 
-3. Validate and open a pull request as in steps 3–5 above.
+3. Follow steps 3–5 above.
 
-To go back to the fallback docs, set `pagesLive` to `false`.
+To go back to the fallback docs, set `pagesLive` to `false`. If `contributeUrl`, `newsUrl` or `guidesUrl` point to the project site, change them back to addresses outside it at the same time, or the build fails. Then follow steps 3–5.

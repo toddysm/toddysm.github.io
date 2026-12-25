@@ -24,25 +24,30 @@ If no value could be fetched at all, for example when building offline, the line
 
 ### How the status stays current
 
-The status changes only when the site is rebuilt. The deploy workflow rebuilds on every push to `main` and every day at 06:23 UTC, so the status is never more than about a day old. See [deployment](deployment.md#what-triggers-a-deployment).
+The status changes only when the site is rebuilt. Once deployments are enabled (after the [one-time Pages cutover](deployment.md#switch-the-pages-source-one-time-cutover)), the deploy workflow rebuilds on every push to `main` and every day at 06:23 UTC, so the status is normally no more than about a day old. If the time stops advancing, see [when the daily refresh stops](deployment.md#when-the-daily-refresh-stops).
 
 During `npm run dev`, the dev server fetches the status on the first page load and reuses it while it runs.
 
 ### The optional token
 
-Without a token, GitHub allows only a few unauthenticated requests per hour, and the search API has a much lower limit. Building more than once in a short time locally may therefore show **Unavailable**. To raise the limits, set `GITHUB_TOKEN` in your shell before building:
+Without a token, GitHub's API allows only a small number of requests per IP address, and its search API has its own, lower limit; see [GitHub's rate limits](https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api). Building several times in a short time locally may therefore show **Unavailable**.
+
+To raise the limits, build with a token in `GITHUB_TOKEN`. All the data is public, so use a token that can only read public data, for example a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** read-only access. Every package that runs during the build can read the environment, so don't use a token with wider access. To keep the token out of your shell history, paste it at a prompt:
 
 ```sh
-GITHUB_TOKEN="$(gh auth token)" npm run build
+read -rs GITHUB_TOKEN && export GITHUB_TOKEN
+npm run build
 ```
 
-The token needs no scopes; all the data is public. The build sends it only to `https://api.github.com`, or to a loopback test server, never to any other host. In GitHub Actions, the workflows pass the workflow's own read-only token automatically.
+The build sends the token only to `https://api.github.com`, or to a loopback test server, never to any other host. In GitHub Actions, the workflows pass the workflow's own read-only token automatically.
 
 ## Analytics and consent
 
 Analytics is off unless the site is built with a Google Analytics 4 (GA4) measurement ID. Without one, the built pages contain no analytics or consent code at all, and `npm run check:dist` fails if any appears.
 
 ### Turning analytics on
+
+Turning on analytics changes what the live site collects, so only the repository owner does it, after the checks below.
 
 Two build settings control analytics. In GitHub, they're repository variables (**Settings** → **Secrets and variables** → **Actions** → **Variables**); the deploy workflow and the CI preview build both read them.
 
@@ -51,7 +56,11 @@ Two build settings control analytics. In GitHub, they're repository variables (*
 | `PUBLIC_GA4_ID` | The measurement ID, in the form `G-XXXXXXXXXX` |
 | `PUBLIC_PRIVACY_CONTACT` | An email address or `https://` URL for data-rights requests. It appears on the privacy page. |
 
-The build fails if `PUBLIC_GA4_ID` is malformed, or if it's set without `PUBLIC_PRIVACY_CONTACT`.
+The build fails if:
+
+- `PUBLIC_GA4_ID` is malformed
+- `PUBLIC_GA4_ID` is set without `PUBLIC_PRIVACY_CONTACT`
+- `PUBLIC_PRIVACY_CONTACT` is set to something other than an email address or an `https://` URL, even when analytics is off
 
 Before setting the variables:
 
@@ -63,6 +72,12 @@ Before setting the variables:
    - **Account settings**: Google's data processing terms accepted.
 
 If you change the retention in GA4, change `analyticsRetention` to match.
+
+The variables take effect at the next deployment; run the deploy workflow to apply them right away. See [deployment](deployment.md#what-triggers-a-deployment).
+
+### Turning analytics off
+
+Delete both variables and redeploy. The rebuilt site contains no analytics or consent code. Because the consent script is gone too, the site no longer deletes `_ga` cookies; visitors' existing cookies stay until they expire or are cleared.
 
 ### What visitors see
 

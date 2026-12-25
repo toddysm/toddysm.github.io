@@ -13,17 +13,19 @@ Every change reaches `main` through a pull request that passes CI, and every mer
 
 2. Make the change and preview it with `npm run dev`.
 
-3. Before every push, run the full validation, the same checks CI runs:
+3. Stop the dev server (Ctrl+C), then run the full validation before every push:
 
    ```sh
    npm run validate
    ```
 
-   It does a clean `npm ci`, then lint, `astro check`, the unit, browser and accessibility tests, the built-site check, the theme consumer test and a production build.
+   It does a clean `npm ci`, then lint, `astro check`, the unit, browser and accessibility tests, the built-site check, the theme consumer test and a production build. These are the same checks as CI, except that CI also builds with the repository's analytics variables and checks that build.
 
-4. Push the branch and open a pull request into `main`:
+4. Commit, push the branch and open a pull request into `main`:
 
    ```sh
+   git add <files>
+   git commit -m "<what changed>"
    git push -u origin HEAD
    gh pr create --base main
    ```
@@ -32,7 +34,7 @@ Every change reaches `main` through a pull request that passes CI, and every mer
 
 ## Preview a pull request
 
-CI builds the site for every pull request, the same way as the deploy, and attaches it to the run as the `site-dist` artifact for 7 days. To see exactly what would ship:
+When all its checks pass, CI builds the site for the pull request the same way as the deploy, and attaches it to the run as the `site-dist` artifact for 7 days. If an earlier check fails, there's no preview. To see exactly what would ship:
 
 1. Find the CI run for the pull request:
 
@@ -52,11 +54,13 @@ CI builds the site for every pull request, the same way as the deploy, and attac
 
 You can also download `site-dist` from the run's **Summary** page on GitHub.
 
-If tests fail in CI, the run also keeps a `playwright-results` artifact with the Playwright report and traces.
+If tests fail in CI, the run keeps a `playwright-results` artifact instead. It has Playwright's HTML report and, for each test that failed again on its retry, a trace.
 
 ## Larger changes: integration branches
 
 Use an integration branch when a change needs several pull requests that shouldn't reach the live site one at a time, such as a redesign. An integration branch is named `integration/<name>`. It runs the same CI as `main`, but never deploys.
+
+Once the rulesets are active, integration branches accept neither force pushes nor direct pushes; every change goes through a pull request.
 
 ### Create the branch
 
@@ -68,9 +72,10 @@ git push -u origin integration/<name>
 
 ### Target it with pull requests
 
-Create feature branches from the integration branch and open their pull requests into it:
+Create feature branches from the integration branch and open their pull requests into it. You can squash-merge these.
 
 ```sh
+git fetch origin
 git switch -c feature/<part> origin/integration/<name>
 # make, validate and push the change
 gh pr create --base integration/<name>
@@ -80,9 +85,10 @@ Each pull request runs **Validate** and attaches its own `site-dist` preview.
 
 ### Keep it up to date with main
 
-When `main` moves on, bring its changes in with a pull request. Integration branches don't accept force pushes or, once the rulesets are active, direct pushes.
+When `main` moves on, bring its changes in through a sync pull request from a temporary branch:
 
 ```sh
+git fetch origin
 git switch -c sync/<name> origin/integration/<name>
 git merge origin/main
 # resolve any conflicts, then run npm run validate
@@ -90,19 +96,28 @@ git push -u origin HEAD
 gh pr create --base integration/<name> --title "Sync integration/<name> with main"
 ```
 
+Merge the sync pull request with **Create a merge commit**, not squash. The merge commit is what makes `main`'s commits part of the integration branch's history; without it, the final pull request into `main` can never be up to date. If a sync was squashed by mistake, the fix is another sync merged with a merge commit.
+
+If the integration branch moves before the sync pull request merges, update the sync branch with `git merge origin/integration/<name>` (after `git fetch origin`) and push it.
+
+Don't open the sync pull request with `main` itself as the head branch. Once the integration branch has its own commits, `main` can't be brought up to date with it.
+
 ### Merge it into main
 
-When the whole change is ready, open a pull request from the integration branch into `main`:
+1. Sync the integration branch with the latest `main` as above, so its pull request into `main` is up to date.
+2. Open the pull request:
 
-```sh
-gh pr create --base main --head integration/<name>
-```
+   ```sh
+   gh pr create --base main --head integration/<name>
+   ```
 
-After it passes **Validate**, the review comments are resolved and it's squash-merged, the site deploys.
+3. After it passes **Validate** and the review comments are resolved, squash-merge it. The site deploys.
+
+If `main` moves before the merge, sync again.
 
 ### Delete it
 
-After the merge, delete the integration branch:
+After the merge, delete the integration branch on GitHub, and locally if you have a copy:
 
 ```sh
 git push origin --delete integration/<name>
@@ -116,6 +131,6 @@ Two repository rulesets protect the branches. Their definitions are in `.github/
 | Branch | Rules |
 | --- | --- |
 | `main` | Changes only through pull requests; **Validate** must pass on an up-to-date branch; review threads resolved; squash merge only; no force pushes; can't be deleted |
-| `integration/**` | The same pull request, **Validate**, review-thread and squash rules; no force pushes; can be deleted after merging |
+| `integration/**` | The same pull request, **Validate** and review-thread rules; merge commits (for syncs) or squash; no force pushes; can be deleted after merging |
 
 How to apply or change the rulesets is described in [deployment](deployment.md#branch-rulesets).

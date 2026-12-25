@@ -1,20 +1,23 @@
 # Content and site configuration reference
 
-This reference lists every field of a project entry, the site settings in `src/site.config.ts` and the reserved paths in `src/site-paths.json`. The build enforces each rule listed here and fails with a message that names the file and field.
+This reference lists every field of a project entry, the site settings in `src/site.config.ts` and the reserved paths in `src/site-paths.json`.
+
+- `npm run build` enforces the project entry rules. Its error message names the entry and the field.
+- `npm run check:dist` enforces the rules about links to project sites and top-level paths. Its message names the page or the path.
 
 ## Project entries
 
-Each featured project is one JSON file in `src/content/projects/`. The file name without `.json` is the entry's ID, used for the card's heading anchor. Fields not listed here are rejected.
+Each featured project is one JSON file in `src/content/projects/`. The file name without `.json` is the entry's ID; it appears in error messages and in the card's HTML IDs. Fields not listed here are rejected.
 
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
-| `repo` | Yes | string | `owner/name` on GitHub, for example `toddysm/regshape`. Unique across entries (case-insensitive). Used for the **Repository** link and the GitHub status. |
+| `repo` | Yes | string | `owner/name` on GitHub, for example `toddysm/regshape`. Each part contains only letters, digits, `_`, `.` and `-`. Unique across entries (case-insensitive). Used for the **Repository** link and the GitHub status. |
 | `name` | Yes | string | Display name. Not empty. |
 | `description` | Yes | string | 1–280 characters. |
 | `docsFallbackUrl` | Yes | `https://` URL | Target of the **Docs** link while `pagesLive` is `false`. Must not be on `toddysm.github.io`. |
 | `contributeUrl` | Yes | `https://` URL | Target of the **Contribute** link. |
 | `order` | Yes | positive integer | Card position, lowest first. Unique across entries. |
-| `pagesUrl` | No | `https://` URL | The project site. Must be exactly `https://toddysm.github.io/<repo name>/`. Required when `pagesLive` is `true`. |
+| `pagesUrl` | No | `https://` URL | The project site. Must be exactly `https://toddysm.github.io/<repo name>/`, with the trailing slash and the repository name's letter case. Required when `pagesLive` is `true`. |
 | `pagesLive` | No | boolean | Default `false`. When `true`, the **Docs** link points to `pagesUrl`. |
 | `newsUrl` | No | `https://` URL | Adds a **News** link. |
 | `guidesUrl` | No | `https://` URL | Adds a **Guides** link. |
@@ -53,7 +56,7 @@ While `pagesLive` is `false`, `contributeUrl`, `newsUrl` and `guidesUrl` must no
 | Setting | Purpose |
 | --- | --- |
 | `title`, `description` | Site title and default page description |
-| `logo` | Header logo: `src` (relative to the site root), `alt`, and optional `srcDark` for dark mode |
+| `logo` | Header logo: `src` (relative to the site root) and `alt`. Optional: `srcDark` for dark mode, and `width` and `height` (the image's intrinsic size, default 32) for a logo that isn't square. The logo renders 32 px tall. |
 | `icons` | Favicon and touch icon `<link>` elements; the files are in `public/` |
 | `nav` | Header navigation links (`label`, `href`) |
 | `personalSite` | Link to toddysm.com, listed first under **Elsewhere** |

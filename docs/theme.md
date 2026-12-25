@@ -20,23 +20,24 @@ You need push access to this repository, and the [GitHub CLI](https://cli.github
 
    This updates `packages/site-theme/package.json` and `package-lock.json`.
 
-2. Run `npm run validate`, then open a pull request into `main` and merge it once CI passes.
+2. Run `npm run validate`, then open a pull request into `main` and merge it once CI passes. The portfolio builds with the theme in this repository, so the merge also ships the theme change to the portfolio at its next deployment, whatever happens to the release.
 
-3. Tag the merge commit with `site-theme-v<version>` and push the tag:
+3. Tag the pull request's merge commit with `site-theme-v<version>` and push the tag. Use the merge commit's SHA, not the tip of `main`, so later merges don't end up in the release:
 
    ```sh
-   git switch main
-   git pull --ff-only
-   git tag -a site-theme-v0.2.0 -m "@toddysm/site-theme 0.2.0"
+   git fetch origin
+   sha="$(gh pr view <pr-number> --json mergeCommit --jq .mergeCommit.oid)"
+   git tag -a site-theme-v0.2.0 "$sha" -m "@toddysm/site-theme 0.2.0"
    git push origin site-theme-v0.2.0
    ```
 
    The tag must match the version in `packages/site-theme/package.json` exactly. If it doesn't, the release workflow fails before creating anything.
 
-4. Watch the **Release site theme** workflow:
+4. Watch the **Release site theme** workflow. Its run appears a few seconds after the push, filed under the tag's name:
 
    ```sh
-   gh run watch "$(gh run list --workflow release-theme.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   gh run list --workflow release-theme.yml --branch site-theme-v0.2.0
+   gh run watch <run-id>
    ```
 
    It has three jobs:
@@ -44,7 +45,15 @@ You need push access to this repository, and the [GitHub CLI](https://cli.github
    - **release** creates a build-provenance attestation for the tarball and publishes the GitHub Release.
    - **verify** installs the theme from the release URL, checks its integrity hash, and verifies the attestation.
 
-   If only **verify** fails, for example on a network error, re-run that job; the release isn't created again.
+   If a job fails:
+   - **verify** only, for example on a network error: re-run that job. The release isn't created again.
+   - **build** or **release**, on a temporary error: re-run the failed jobs.
+   - **build** or **release**, because something needs a fix: first check that no release exists (`gh release view site-theme-v0.2.0` reports "release not found"). Fix the problem through a pull request, delete the tag, then tag the new merge commit as in step 3. Deleting the tag is safe only while nothing has been released.
+
+     ```sh
+     git push origin --delete site-theme-v0.2.0
+     git tag -d site-theme-v0.2.0
+     ```
 
 5. Check the release. Its notes show the dependency line, the tarball's integrity hash and the attestation command. To verify the tarball yourself:
 
@@ -62,7 +71,7 @@ Releasing doesn't change any live site. The portfolio always builds with the the
 
 A project site is an Astro site in the project's own repository, published by that repository to `https://toddysm.github.io/<repo>/`.
 
-You need Astro 7 (`astro` `^7.0.0` is the theme's peer dependency) and Node.js 26.
+You need Astro 7 (`astro` `^7.0.0` is the theme's peer dependency). This repository builds and tests the theme with Node.js 26.
 
 1. In the project site's `astro.config.mjs`, set the origin and the project's base path:
 
@@ -81,7 +90,11 @@ You need Astro 7 (`astro` `^7.0.0` is the theme's peer dependency) and Node.js 2
    "@toddysm/site-theme": "https://github.com/toddysm/toddysm.github.io/releases/download/site-theme-v0.1.0/toddysm-site-theme-0.1.0.tgz"
    ```
 
-   The lockfile records the tarball's integrity hash. It should match the hash in the release notes.
+   The lockfile records the tarball's integrity hash. Check that it matches the hash in the release notes:
+
+   ```sh
+   node -p "require('./package-lock.json').packages['node_modules/@toddysm/site-theme'].integrity"
+   ```
 
 3. Use `SiteLayout` for the site's pages:
 
@@ -100,12 +113,14 @@ You need Astro 7 (`astro` `^7.0.0` is the theme's peer dependency) and Node.js 2
 
 4. Leave the light/dark mode as it is. Every site using the theme stores the visitor's choice under the same `localStorage` key, `toddysm-site-theme`, so the choice carries across the portfolio and all project sites. Don't add another theme toggle or mode script.
 
-5. Build the site and check that its pages, links and assets all stay under `/<repo>/`. Then publish it from the project repository's own GitHub Pages workflow.
+5. Build and preview the site, for example with `npx astro build` and `npx astro preview`. Check that every page, link and asset is under `/<repo>/`, except the header's shared home link to `/`. Then publish the site from the project repository's own GitHub Pages workflow.
+
+6. Once the site is live, switch the project's card on the portfolio to it; see [link to the project's own site](add-a-project.md#link-to-the-projects-own-site).
 
 ## Upgrade a project site
 
 1. Change the theme URL in the project site's `package.json` to the newer release, and run `npm install`.
-2. Check that the lockfile's integrity hash for `@toddysm/site-theme` matches the new release notes.
+2. Check that the lockfile's integrity hash for `@toddysm/site-theme` matches the new release notes, with the command in [adoption step 2](#adopt-the-theme-in-a-project-site).
 3. Build and check the site, then deploy it.
 
 To go back, restore the previous URL and lockfile, and deploy again.
