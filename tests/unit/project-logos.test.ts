@@ -45,7 +45,8 @@ describe('findReadmeLogo', () => {
   // The unbounded parser needed minutes for this input; the limit is generous so a busy runner doesn't flake.
   it('stays fast on crafted input', { timeout: 15_000 }, () => {
     const started = performance.now();
-    for (const crafted of ['!['.repeat(100_000), '<img '.repeat(100_000), 'x' + '`'.repeat(100_000), '![](<'.repeat(100_000)]) {
+    const increasingRuns = Array.from({ length: 1400 }, (_, n) => '`'.repeat(n + 1) + 'a').join('') + '<!--';
+    for (const crafted of ['!['.repeat(100_000), '<img '.repeat(100_000), 'x' + '`'.repeat(100_000), '![](<'.repeat(100_000), increasingRuns, '`a'.repeat(200_000)]) {
       expect(findReadmeLogo(crafted)).toBeUndefined();
     }
     expect(performance.now() - started).toBeLessThan(10_000);
@@ -60,6 +61,20 @@ describe('findReadmeLogo', () => {
     expect(findReadmeLogo('![Logo](media/logo\\(2\\).png "Logo")')).toBe('media/logo(2).png');
     expect(findReadmeLogo('[![Logo](docs/logo.png)](https://example.com)')).toBe('docs/logo.png');
     expect(findReadmeLogo('![a [nested] alt](nested.png)')).toBe('nested.png');
+  });
+
+  it('handles comments, multi-line code spans and escapes the way GitHub renders them', () => {
+    // A comment with a blank line and an unmatched fence opener doesn't hide the rest.
+    expect(findReadmeLogo('<!-- draft\n\n```\n-->\n![logo](logo.png)')).toBe('logo.png');
+    // A `<!--` inside inline code doesn't open a comment.
+    expect(findReadmeLogo('Write `<!--` to start a comment.\n![logo](logo.png)')).toBe('logo.png');
+    // A code span that crosses lines, and one closed only by an equal-length run.
+    expect(findReadmeLogo('Use `![sample](\nsample.png)` here.\n\n![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('``![a](a.png) ` ![b](b.png)`` ![logo](logo.png)')).toBe('logo.png');
+    // An escaped opener is text; an escaped backslash before it isn't an escape.
+    expect(findReadmeLogo('\\![sample](sample.png) ![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('\\\\![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('\\<img src="sample.png"> <img src="logo.png">')).toBe('logo.png');
   });
 
   it('skips paths that leave the repository, cannot be decoded or contain control characters', () => {

@@ -52,12 +52,63 @@ async function readLimited(response: Response, source: string): Promise<Uint8Arr
 const DEFAULT_API = 'https://api.github.com';
 const NO_RETRY = new Set([403, 429]);
 
+/** Bound for scanning one Markdown construct, so untrusted READMEs can't make parsing quadratic. */
+const MAX_SCAN = 2000;
+
+/** True when the character at `index` is backslash-escaped (preceded by an odd number of backslashes). */
+function isEscaped(text: string, index: number): boolean {
+  let count = 0;
+  while (index - count - 1 >= 0 && text[index - count - 1] === '\\') count++;
+  return count % 2 === 1;
+}
+
+/** Maximal backtick runs on one line, as [start, length]; an escaped backtick is literal and starts no run. */
+function backtickRuns(text: string): [number, number][] {
+  const runs: [number, number][] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== '`') continue;
+    let start = i;
+    if (isEscaped(text, i)) start = ++i;
+    while (text[i] === '`') i++;
+    if (i > start) runs.push([start, i - start]);
+    i--;
+  }
+  return runs;
+}
+
 /**
- * Removes code and comments, so that sample or commented-out images aren't mistaken for the logo:
+ * Removes inline code spans from one paragraph: an opening run closes at the next run of exactly the
+ * same length, possibly on a later line. Linear in the paragraph's length.
+ */
+function stripCodeSpans(paragraph: string): string {
+  const runs = backtickRuns(paragraph);
+  const next = new Array<number>(runs.length).fill(-1);
+  const seen = new Map<number, number>();
+  for (let k = runs.length - 1; k >= 0; k--) {
+    next[k] = seen.get(runs[k][1]) ?? -1;
+    seen.set(runs[k][1], k);
+  }
+  let out = '';
+  let position = 0;
+  for (let k = 0; k < runs.length; k++) {
+    const closing = next[k];
+    if (closing === -1) continue;
+    out += paragraph.slice(position, runs[k][0]);
+    position = runs[closing][0] + runs[closing][1];
+    k = closing;
+  }
+  return out + paragraph.slice(position);
+}
+
+/**
+ * Removes code and comments, so that sample or commented-out images aren't mistaken for the logo. One
+ * pass over the lines tracks, as GitHub renders them:
  * - fenced blocks (at any indentation, closed by an equal or longer fence, or unclosed to the end)
- * - indented code blocks (4 spaces or a tab after a blank line), except inside HTML blocks such as
- *   an indented `<img>` within `<p align="center">`
- * - then inline code spans, then HTML comments (an unclosed one hides the rest, as on GitHub)
+ * - indented code blocks (4 spaces or a tab after a blank line), except inside HTML blocks such as an
+ *   indented `<img>` within `<p align="center">`
+ * - HTML comments, which can span lines; fence markers inside a comment, and comment markers inside
+ *   code, have no effect (an unclosed comment hides the rest)
+ * Inline code spans are then removed paragraph by paragraph.
  */
 function stripCode(markdown: string): string {
   const lines: string[] = [];
@@ -65,47 +116,84 @@ function stripCode(markdown: string): string {
   let previousBlank = true;
   let inHtml = false;
   let inIndented = false;
-  for (const line of markdown.split('\n')) {
-    const blank = line.trim() === '';
+  let inComment = false;
+  for (const raw of markdown.split('\n')) {
     if (fence) {
-      const marker = line.match(/^\s*(`{3,}|~{3,})\s*$/)?.[1];
+      const marker = raw.match(/^\s*(`{3,}|~{3,})\s*$/)?.[1];
       if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
       lines.push('');
       continue;
     }
-    const opening = inHtml ? undefined : line.match(/^\s*(`{3,}|~{3,})/)?.[1];
-    if (opening) {
-      fence = opening;
-      inIndented = false;
-      previousBlank = false;
-      lines.push('');
-      continue;
+    if (!inComment) {
+      const opening = inHtml ? undefined : raw.match(/^\s*(`{3,}|~{3,})/)?.[1];
+      if (opening) {
+        fence = opening;
+        inIndented = false;
+        previousBlank = false;
+        lines.push('');
+        continue;
+      }
+      if (raw.trim() !== '' && !inHtml && /^( {4}|\t)/.test(raw) && (previousBlank || inIndented)) {
+        inIndented = true;
+        previousBlank = false;
+        lines.push('');
+        continue;
+      }
     }
-    if (!blank && !inHtml && /^( {4}|\t)/.test(line) && (previousBlank || inIndented)) {
-      inIndented = true;
-      previousBlank = false;
-      lines.push('');
-      continue;
+    // Remove comments, skipping code spans on the same line so a `<!--` inside code doesn't open one.
+    let line = '';
+    let i = 0;
+    let open = -1;
+    while (i < raw.length) {
+      if (inComment) {
+        const close = raw.indexOf('-->', i);
+        if (close === -1) break;
+        inComment = false;
+        i = close + 3;
+        continue;
+      }
+      if (open < i) open = raw.indexOf('<!--', i);
+      if (open === -1) {
+        line += raw.slice(i);
+        break;
+      }
+      const tick = raw.indexOf('`', i);
+      if (tick !== -1 && tick < open) {
+        // Skip a same-line code span (bounded), so its content can't open a comment.
+        let length = 0;
+        while (raw[tick + length] === '`') length++;
+        const run = '`'.repeat(length);
+        const segment = raw.slice(tick + length, tick + length + MAX_SCAN);
+        let close = segment.indexOf(run);
+        while (close !== -1 && (segment[close + length] === '`' || segment[close - 1] === '`')) close = segment.indexOf(run, close + 1);
+        const end = close === -1 ? tick + length : tick + length + close + length;
+        line += raw.slice(i, end);
+        i = end;
+        continue;
+      }
+      line += raw.slice(i, open);
+      inComment = true;
+      i = open + 4;
     }
+    const blank = line.trim() === '';
     if (!blank) inIndented = false;
-    if (blank) inHtml = false;
-    else if (!inHtml && /^ {0,3}</.test(line)) inHtml = true;
-    previousBlank = blank;
+    if (blank && !inComment) inHtml = false;
+    else if (!blank && !inHtml && /^ {0,3}</.test(line)) inHtml = true;
+    previousBlank = blank && !inComment;
     lines.push(line);
   }
   return lines
     .join('\n')
-    // A span opens with a whole backtick run, so the engine never backtracks into a long run.
-    .replace(/(?<!`)(`+)(?!`)[^`\n]+?\1(?!`)/g, '')
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+    .split(/\n[ \t]*\n/)
+    .map(stripCodeSpans)
+    .join('\n\n');
 }
-
-const MAX_SCAN = 2000;
 
 /** Markdown images (`![alt](destination "title")`) with CommonMark destinations: `<...>`, balanced parentheses and backslash escapes. */
 function markdownImages(text: string): { index: number; src: string }[] {
   const images: { index: number; src: string }[] = [];
   for (let start = text.indexOf('!['); start !== -1; start = text.indexOf('![', start + 2)) {
+    if (isEscaped(text, start)) continue;
     let i = start + 2;
     // Alt text and destinations are bounded, so untrusted READMEs can't make parsing quadratic.
     const limit = Math.min(text.length, start + MAX_SCAN);
@@ -159,7 +247,7 @@ export function findReadmeLogo(markdown: string, readmePath = 'README.md'): stri
   const sources = markdownImages(text);
   // Over-long values (quoted or not) don't match at all, rather than being cut short.
   for (const match of text.matchAll(/<img\b[^>]{0,2000}?\ssrc\s*=\s*(?:"([^"]{0,2000})"|'([^']{0,2000})'|([^\s"'<>]{1,2000})(?=[\s>]|$))/gi)) {
-    sources.push({ index: match.index, src: match[1] ?? match[2] ?? match[3] });
+    if (!isEscaped(text, match.index)) sources.push({ index: match.index, src: match[1] ?? match[2] ?? match[3] });
   }
   sources.sort((a, b) => a.index - b.index);
   for (const { src } of sources) {
