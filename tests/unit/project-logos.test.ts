@@ -46,7 +46,7 @@ describe('findReadmeLogo', () => {
   it('stays fast on crafted input', { timeout: 15_000 }, () => {
     const started = performance.now();
     const increasingRuns = Array.from({ length: 1400 }, (_, n) => '`'.repeat(n + 1) + 'a').join('') + '<!--';
-    for (const crafted of ['!['.repeat(100_000), '<img '.repeat(100_000), 'x' + '`'.repeat(100_000), '![](<'.repeat(100_000), increasingRuns, '`a'.repeat(200_000)]) {
+    for (const crafted of ['!['.repeat(100_000), '<img '.repeat(100_000), 'x' + '`'.repeat(100_000), '![](<'.repeat(100_000), increasingRuns, '`a'.repeat(200_000), '<!---->'.repeat(150_000) + '`']) {
       expect(findReadmeLogo(crafted)).toBeUndefined();
     }
     expect(performance.now() - started).toBeLessThan(10_000);
@@ -75,6 +75,10 @@ describe('findReadmeLogo', () => {
     expect(findReadmeLogo('\\![sample](sample.png) ![logo](logo.png)')).toBe('logo.png');
     expect(findReadmeLogo('\\\\![logo](logo.png)')).toBe('logo.png');
     expect(findReadmeLogo('\\<img src="sample.png"> <img src="logo.png">')).toBe('logo.png');
+    // A comment line inside an HTML block doesn't end it.
+    expect(findReadmeLogo('<p align="center">\n    <!-- Logo -->\n    <img src="media/logo.png" width="200">\n</p>')).toBe('media/logo.png');
+    // Windows line endings keep paragraphs apart.
+    expect(findReadmeLogo('# Tool `\r\n\r\n![logo](logo.png)\r\n\r\nRun `x`\r\n')).toBe('logo.png');
   });
 
   it('skips paths that leave the repository, cannot be decoded or contain control characters', () => {

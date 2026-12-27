@@ -117,7 +117,7 @@ function stripCode(markdown: string): string {
   let inHtml = false;
   let inIndented = false;
   let inComment = false;
-  for (const raw of markdown.split('\n')) {
+  for (const raw of markdown.replace(/\r\n?/g, '\n').split('\n')) {
     if (fence) {
       const marker = raw.match(/^\s*(`{3,}|~{3,})\s*$/)?.[1];
       if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
@@ -144,6 +144,7 @@ function stripCode(markdown: string): string {
     let line = '';
     let i = 0;
     let open = -1;
+    let tick = raw.indexOf('`');
     while (i < raw.length) {
       if (inComment) {
         const close = raw.indexOf('-->', i);
@@ -157,7 +158,7 @@ function stripCode(markdown: string): string {
         line += raw.slice(i);
         break;
       }
-      const tick = raw.indexOf('`', i);
+      if (tick !== -1 && tick < i) tick = raw.indexOf('`', i);
       if (tick !== -1 && tick < open) {
         // Skip a same-line code span (bounded), so its content can't open a comment.
         let length = 0;
@@ -174,6 +175,11 @@ function stripCode(markdown: string): string {
       line += raw.slice(i, open);
       inComment = true;
       i = open + 4;
+    }
+    // A line that only held comment text doesn't end an HTML block or start indented code.
+    if (raw.trim() !== '' && line.trim() === '') {
+      lines.push(line);
+      continue;
     }
     const blank = line.trim() === '';
     if (!blank) inIndented = false;
