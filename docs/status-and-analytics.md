@@ -42,6 +42,19 @@ Don't export it in your main shell. Other commands would see it too, and the Git
 
 The build sends the token only to `https://api.github.com`, or to a loopback test server, never to any other host. In GitHub Actions, the workflows pass the workflow's own read-only token automatically.
 
+## Project logos
+
+A card can also show the project's logo, which the build reads from the project's README, the same way it reads the status.
+
+- **Which image:** the first image in the README, Markdown (`![…](…)`) or HTML (`<img src>`), whose path is inside the repository. Paths resolve against the README's folder; a path starting with `/` resolves against the repository root.
+  - External images, such as badges, are skipped, as are images in code blocks and HTML comments.
+  - Only that first image is considered. If it isn't usable, the card shows no logo; the build doesn't try a later image.
+- **What's accepted:** PNG, JPEG, WebP or GIF up to 1 MB, recognized by the file's contents. SVG isn't used: an SVG published on `toddysm.github.io` could run script when opened directly.
+- **How it's served:** the build re-encodes the image as a WebP of at most 128 × 128 px and publishes it at `/project-logos/<entry-id>.webp`. Visitors' browsers never contact GitHub for it. The card shows it in a 64 × 64 px box next to the project name. It's decorative (empty `alt`), because the name is right next to it.
+- **When it fails:** the README and the image are requested through the GitHub API, with the same timeout, retry and token rules as the status. If there's no usable logo, or a request fails, the card simply has no logo, and the build log says why, for example `[logo] toddysm/custos unavailable: media/custos.svg isn't a PNG, JPEG, WebP or GIF image`. The build still succeeds.
+
+Like the status, a logo changes only when the site is rebuilt. To add or change one, see [show the project's logo](add-a-project.md#show-the-projects-logo).
+
 ## Analytics and consent
 
 Analytics is off unless the site is built with a Google Analytics 4 (GA4) measurement ID. Without one, the built pages contain no analytics or consent code at all, and `npm run check:dist` fails if any appears.

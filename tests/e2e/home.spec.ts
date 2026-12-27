@@ -130,3 +130,20 @@ test('shows GitHub status on every card and when it was last updated', async ({ 
   await expect(updated).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   await expect(updated).toHaveText(/ UTC$/);
 });
+
+test('shows a README logo on cards that have one, served from this site', async ({ page, request }) => {
+  // Built against tests/fixtures/github-api-mock.mjs: only RegShape's README has a usable logo.
+  await page.goto('/');
+  const logo = page.locator('article[data-project="toddysm/regshape"] img[data-project-logo]');
+  await expect(logo).toHaveAttribute('src', '/project-logos/regshape.webp');
+  await expect(logo).toHaveAttribute('alt', '');
+  await logo.scrollIntoViewIfNeeded();
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await logo.boundingBox()).toMatchObject({ width: 64, height: 64 });
+  for (const repo of ['toddysm/custos', 'toddysm/regtrellis']) {
+    await expect(page.locator(`article[data-project="${repo}"] img`)).toHaveCount(0);
+  }
+  const response = await request.get('/project-logos/regshape.webp');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('image/webp');
+});

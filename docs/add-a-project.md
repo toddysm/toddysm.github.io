@@ -66,6 +66,21 @@ Each card on the portfolio comes from one JSON file in `src/content/projects/`. 
 
 Do this on a new branch (step 1 above), then follow steps 3–5.
 
+## Show the project's logo
+
+The card shows the project's logo when the project's README has one. This is a change in the project's repository, not this one.
+
+1. Commit the logo to the project's repository as a PNG, JPEG, WebP or GIF of at most 1 MB, ideally square and at least 128 × 128 px. SVG isn't used.
+2. In the project's README, make the logo the first image with a path inside the repository. Badges and other external images may come before it. For example:
+
+   ```html
+   <p align="center"><img src="docs/media/logo.png" alt="Example" width="160"></p>
+   ```
+
+3. The portfolio picks it up at its next deployment: the next push to `main`, the daily run, or a manual run (`gh workflow run deploy.yml --ref main`).
+
+To check locally, run `npm run build` with a token as described in [the optional token](status-and-analytics.md#the-optional-token). The logo is then in `dist/project-logos/<entry-id>.webp`. Otherwise the build output has a `[logo]` line that says why it was skipped. The rules are in [project logos](status-and-analytics.md#project-logos).
+
 ## Link to the project's own site
 
 When the project publishes its site at `https://toddysm.github.io/<repo>/`, point the card's **Docs** link to it:

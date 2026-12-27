@@ -16,6 +16,29 @@ export const OK_DATA = {
   commitDate: '2026-12-20T08:30:00Z',
 };
 
+/** A valid 1 × 1 PNG, served as RegShape's README logo. */
+export const LOGO_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+const README = {
+  // Badges and an image in a code sample come first; the logo is the first image inside the repository.
+  ok: [
+    '# RegShape',
+    '![Issues](https://img.shields.io/github/issues-raw/toddysm/regshape)',
+    '```markdown',
+    '![sample](docs/sample.png)',
+    '```',
+    '<p align="center"><img src="./docs/media/regshape-logo.png" alt="RegShape" width="256"></p>',
+  ].join('\n'),
+  // The only image inside the repository is an SVG, which the build must not publish.
+  'no-release-rate-limited-search': ['<img src="media/custos.svg" alt="Custos">', '# Custos'].join('\n'),
+};
+const FILES = {
+  'docs/media/regshape-logo.png': LOGO_PNG,
+  'media/custos.svg': Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+};
+
 /**
  * Starts the mock on 127.0.0.1. `requests` records every path and Authorization header.
  * Scenarios: ok, no-release-rate-limited-search, failing (HTTP 500), malformed (invalid JSON).
@@ -54,6 +77,18 @@ export async function startMockApi({ scenarios = DEFAULT_SCENARIOS, port = 0 } =
       return json(200, OK_DATA.release);
     }
     if (url.pathname.endsWith('/commits')) return json(200, [{ commit: { committer: { date: OK_DATA.commitDate } } }]);
+    if (url.pathname.endsWith('/readme')) {
+      const text = README[scenario];
+      if (text === undefined) return json(404, { message: 'Not Found' });
+      return json(200, { path: 'README.md', encoding: 'base64', content: Buffer.from(text).toString('base64') });
+    }
+    const file = url.pathname.match(/^\/repos\/[^/]+\/[^/]+\/contents\/(.+)$/)?.[1];
+    if (file !== undefined) {
+      const bytes = FILES[decodeURIComponent(file)];
+      if (!bytes) return json(404, { message: 'Not Found' });
+      response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length });
+      return response.end(bytes);
+    }
     return json(404, { message: 'Not Found' });
   });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));

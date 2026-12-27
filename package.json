@@ -30,6 +30,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@toddysm/site-theme": "*",
     "astro": "^7.5.2",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {

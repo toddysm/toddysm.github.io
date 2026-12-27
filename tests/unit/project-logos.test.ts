@@ -1,0 +1,102 @@
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+import { fetchProjectLogo, findReadmeLogo, LOGO_PIXELS, MAX_LOGO_BYTES, sniffImage } from '../../src/lib/project-logos';
+import { LOGO_PNG } from '../fixtures/github-api-mock.mjs';
+
+describe('findReadmeLogo', () => {
+  it('skips badges and external images and resolves the first in-repository image', () => {
+    const readme = [
+      '![Issues](https://img.shields.io/github/issues-raw/toddysm/regshape)',
+      '[![Build](https://github.com/toddysm/regshape/actions/workflows/ci.yml/badge.svg)](https://github.com/x)',
+      '<img src="//cdn.example.com/a.png"> ![data](data:image/png;base64,AAAA)',
+      '<p align="center"><img src="./docs/media/regshape-logo.png" alt="RegShape" width="256"></p>',
+      '![second](docs/other.png)',
+    ].join('\n');
+    expect(findReadmeLogo(readme)).toBe('docs/media/regshape-logo.png');
+  });
+
+  it('handles Markdown images, titles, root-relative paths, encoding and query strings', () => {
+    expect(findReadmeLogo('![Custos](media/custos-icon.png "Custos")')).toBe('media/custos-icon.png');
+    expect(findReadmeLogo('![x](<media/my logo.png>)')).toBe('media/my logo.png');
+    expect(findReadmeLogo('![x](/media/logo%20v2.png?raw=true#top)')).toBe('media/logo v2.png');
+    expect(findReadmeLogo("<IMG alt='x' SRC='assets/logo.gif'>")).toBe('assets/logo.gif');
+    expect(findReadmeLogo('![x](../assets/logo.png)', 'docs/README.md')).toBe('assets/logo.png');
+  });
+
+  it('ignores code samples and comments, and rejects paths that leave the repository', () => {
+    expect(findReadmeLogo('```md\n![sample](sample.png)\n```\n<!-- <img src="old.png"> -->\n![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('![x](../outside.png)')).toBeUndefined();
+    expect(findReadmeLogo('No images, only [a link](docs/README.md).')).toBeUndefined();
+  });
+});
+
+describe('sniffImage', () => {
+  it('accepts PNG, JPEG, GIF and WebP by their first bytes and rejects everything else', () => {
+    expect(sniffImage(LOGO_PNG)).toBe('png');
+    expect(sniffImage(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpeg');
+    expect(sniffImage(new TextEncoder().encode('GIF89a'))).toBe('gif');
+    expect(sniffImage(new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8 '))).toBe('webp');
+    expect(sniffImage(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBeUndefined();
+    expect(sniffImage(new TextEncoder().encode('<?xml version="1.0"?><svg/>'))).toBeUndefined();
+  });
+});
+
+describe('fetchProjectLogo', () => {
+  const readme = (text: string) =>
+    new Response(JSON.stringify({ path: 'README.md', encoding: 'base64', content: Buffer.from(text).toString('base64') }), { status: 200 });
+  const fakeFetch = (routes: Record<string, () => Response>) => {
+    const seen: { url: string; accept: string | null; auth: string | null }[] = [];
+    const fetch = (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      seen.push({ url, accept: headers.get('accept'), auth: headers.get('authorization') });
+      const route = Object.entries(routes).find(([suffix]) => url.endsWith(suffix));
+      return route ? route[1]() : new Response('{}', { status: 404 });
+    }) as typeof globalThis.fetch;
+    return { fetch, seen };
+  };
+
+  it('downloads the logo through the contents API and re-encodes it as a small WebP', async () => {
+    const big = await sharp({ create: { width: 512, height: 256, channels: 4, background: '#336699' } }).png().toBuffer();
+    const { fetch, seen } = fakeFetch({
+      '/repos/o/r/readme': () => readme('<img src="docs/media/my logo.png">'),
+      '/repos/o/r/contents/docs/media/my%20logo.png': () => new Response(big, { status: 200 }),
+    });
+    const result = await fetchProjectLogo('o/r', { fetch, apiUrl: 'https://api.github.com', token: 't0ken' });
+    expect(result?.ok).toBe(true);
+    if (!result?.ok) return;
+    expect(sniffImage(result.webp)).toBe('webp');
+    const { width, height } = await sharp(result.webp).metadata();
+    expect([width, height]).toEqual([LOGO_PIXELS, LOGO_PIXELS / 2]);
+    expect(seen[1].accept).toBe('application/vnd.github.raw');
+    expect(seen.every((request) => request.auth === 'Bearer t0ken' && request.url.startsWith('https://api.github.com/'))).toBe(true);
+  });
+
+  it('returns null when the README has no logo', async () => {
+    const { fetch, seen } = fakeFetch({ '/repos/o/r/readme': () => readme('![badge](https://img.shields.io/x)') });
+    expect(await fetchProjectLogo('o/r', { fetch })).toBeNull();
+    expect(seen).toHaveLength(1);
+  });
+
+  it.each([
+    ['an SVG', () => new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { status: 200 }), "logo.png isn't a PNG, JPEG, WebP or GIF image"],
+    ['a file over 1 MB', () => new Response(new Uint8Array(MAX_LOGO_BYTES + 1).fill(0x89), { status: 200 }), 'logo.png is larger than 1 MB'],
+    ['a missing file', () => new Response('{}', { status: 404 }), 'HTTP 404'],
+    ['an undecodable PNG', () => new Response(LOGO_PNG.subarray(0, 20), { status: 200 }), "logo.png couldn't be decoded"],
+  ])('logs and skips %s', async (_name, image, reason) => {
+    const messages: string[] = [];
+    const { fetch } = fakeFetch({ '/repos/o/r/readme': () => readme('![l](logo.png)'), '/repos/o/r/contents/logo.png': image });
+    expect(await fetchProjectLogo('o/r', { fetch, log: (message) => messages.push(message) })).toEqual({ ok: false, reason });
+    expect(messages).toEqual([`[logo] o/r unavailable: ${reason}`]);
+  });
+
+  it('does not retry after a rate-limit response', async () => {
+    let calls = 0;
+    const fetch = (async () => {
+      calls++;
+      return new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0' } });
+    }) as unknown as typeof globalThis.fetch;
+    expect(await fetchProjectLogo('o/r', { fetch })).toEqual({ ok: false, reason: 'HTTP 403 (rate limited)' });
+    expect(calls).toBe(1);
+  });
+});

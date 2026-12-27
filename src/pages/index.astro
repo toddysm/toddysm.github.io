@@ -2,12 +2,14 @@
 import ProjectCard from '../components/ProjectCard.astro';
 import ProjectStatus from '../components/ProjectStatus.astro';
 import { fetchAllStatuses, formatDateTime } from '../lib/github-status';
+import { fetchAllLogos } from '../lib/project-logos';
 import PortfolioLayout from '../layouts/PortfolioLayout.astro';
 import { getProjects } from '../lib/projects';
 import { site } from '../site.config';
 
 const projects = await getProjects();
 const { fetchedAt, statuses, nothingFetched } = await fetchAllStatuses(projects.map((project) => project.repo));
+const logos = await fetchAllLogos(projects);
 ---
 
 <PortfolioLayout>
@@ -27,7 +29,7 @@ const { fetchedAt, statuses, nothingFetched } = await fetchAllStatuses(projects.
     <div class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       {
         projects.map((project) => (
-          <ProjectCard project={project}>
+          <ProjectCard project={project} logo={logos.get(project.id)?.href}>
             <ProjectStatus slot="status" status={statuses.get(project.repo)!} name={project.name} />
           </ProjectCard>
         ))

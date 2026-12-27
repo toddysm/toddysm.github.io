@@ -5,6 +5,7 @@
   "reserved": [
     "_astro",
     "privacy",
+    "project-logos",
     "index.html",
     "404.html",
     "robots.txt",
