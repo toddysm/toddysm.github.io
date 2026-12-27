@@ -38,6 +38,13 @@ describe('findReadmeLogo', () => {
     expect(findReadmeLogo('<p align="center">\n    <img src="media/logo.png">\n</p>')).toBe('media/logo.png');
   });
 
+  it('prefers the light-mode variant and stays fast on crafted input', () => {
+    expect(findReadmeLogo('![dark](docs/logo-dark.png#gh-dark-mode-only)\n![light](docs/logo-light.png#gh-light-mode-only)')).toBe('docs/logo-light.png');
+    const started = performance.now();
+    expect(findReadmeLogo('!['.repeat(100_000) + '<img '.repeat(100_000))).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it('parses Markdown destinations with parentheses and escapes', () => {
     expect(findReadmeLogo('![Logo](media/logo(1).png)')).toBe('media/logo(1).png');
     expect(findReadmeLogo('![Logo](media/logo\\(2\\).png "Logo")')).toBe('media/logo(2).png');
@@ -89,6 +96,14 @@ describe('fetchProjectLogo', () => {
     expect(result?.ok).toBe(true);
     if (!result?.ok) return;
     expect(sniffImage(result.webp)).toBe('webp');
+    // A 512 × 256 image, tagged to display rotated by 90°, comes out upright: 64 × 128 after scaling.
+    const tagged = await sharp(big).withMetadata({ orientation: 6 }).png().toBuffer();
+    const rotated = await fetchProjectLogo('o/r', {
+      fetch: fakeFetch({ '/repos/o/r/readme': () => readme('![l](l.png)'), '/repos/o/r/contents/l.png': () => new Response(tagged, { status: 200 }) }).fetch,
+    });
+    if (!rotated?.ok) throw new Error('expected a logo');
+    const turned = await sharp(rotated.webp).metadata();
+    expect([turned.width, turned.height]).toEqual([LOGO_PIXELS / 2, LOGO_PIXELS]);
     const { width, height } = await sharp(result.webp).metadata();
     expect([width, height]).toEqual([LOGO_PIXELS, LOGO_PIXELS / 2]);
     expect(seen[1].accept).toBe('application/vnd.github.raw');

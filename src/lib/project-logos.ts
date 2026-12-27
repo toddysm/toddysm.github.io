@@ -99,12 +99,16 @@ function stripCode(markdown: string): string {
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '');
 }
 
+const MAX_SCAN = 2000;
+
 /** Markdown images (`![alt](destination "title")`) with CommonMark destinations: `<...>`, balanced parentheses and backslash escapes. */
 function markdownImages(text: string): { index: number; src: string }[] {
   const images: { index: number; src: string }[] = [];
   for (let start = text.indexOf('!['); start !== -1; start = text.indexOf('![', start + 2)) {
     let i = start + 2;
-    for (let depth = 1; i < text.length && depth > 0; i++) {
+    // Alt text and destinations are bounded, so untrusted READMEs can't make parsing quadratic.
+    const limit = Math.min(text.length, start + MAX_SCAN);
+    for (let depth = 1; i < limit && depth > 0; i++) {
       if (text[i] === '\\') i++;
       else if (text[i] === '[') depth++;
       else if (text[i] === ']') depth--;
@@ -115,11 +119,12 @@ function markdownImages(text: string): { index: number; src: string }[] {
     let destination = '';
     if (text[i] === '<') {
       const end = text.indexOf('>', i);
-      if (end === -1 || text.slice(i + 1, end).includes('\n')) continue;
+      if (end === -1 || end - i > MAX_SCAN || text.slice(i + 1, end).includes('\n')) continue;
       destination = text.slice(i + 1, end);
     } else {
       let depth = 0;
-      for (; i < text.length; i++) {
+      const end = Math.min(text.length, i + MAX_SCAN);
+      for (; i < end; i++) {
         const char = text[i];
         if (char === '\\' && i + 1 < text.length && /[!-/:-@[-`{-~]/.test(text[i + 1])) {
           destination += text[++i];
@@ -149,11 +154,13 @@ function markdownImages(text: string): { index: number; src: string }[] {
 export function findReadmeLogo(markdown: string, readmePath = 'README.md'): string | undefined {
   const text = stripCode(markdown);
   const sources = markdownImages(text);
-  for (const match of text.matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+  for (const match of text.matchAll(/<img\b[^>]{0,2000}?\ssrc\s*=\s*(?:"([^"]{0,2000})"|'([^']{0,2000})'|([^\s>]{1,2000}))/gi)) {
     sources.push({ index: match.index, src: match[1] ?? match[2] ?? match[3] });
   }
   sources.sort((a, b) => a.index - b.index);
   for (const { src } of sources) {
+    // GitHub hides #gh-dark-mode-only images in light mode; the light variant (or fallback) follows.
+    if (/#gh-dark-mode-only$/.test(src.trim())) continue;
     const path = src.trim().split(/[?#]/)[0];
     // External images (any scheme, protocol-relative or data: URLs) are skipped, for example badges.
     if (!path || /^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith('//')) continue;
@@ -246,6 +253,8 @@ export async function fetchProjectLogo(repo: string, options: LogoOptions = {}):
     let webp: Uint8Array;
     try {
       webp = await sharp(bytes, { animated: false, limitInputPixels: 50_000_000 })
+        // rotate() without arguments applies the EXIF orientation, which re-encoding would drop.
+        .rotate()
         .resize(LOGO_PIXELS, LOGO_PIXELS, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 90 })
         .toBuffer();
