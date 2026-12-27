@@ -47,7 +47,7 @@ The build sends the token only to `https://api.github.com`, or to a loopback tes
 A card can also show the project's logo, which the build reads from the project's README on its default branch, the same way it reads the status.
 
 - **Which image:** the first image in the README, Markdown (`![…](…)`) or HTML (`<img src>`), whose path is inside the repository. Paths resolve against the README's folder; a path starting with `/` resolves against the repository root.
-  - Skipped: external images such as badges, paths that leave the repository, and images in code (fenced blocks and inline code) or HTML comments.
+  - Skipped: external images such as badges, paths that leave the repository, and images in code (fenced or indented code blocks and inline code) or HTML comments.
   - Only the first image with a path inside the repository is considered. If that file isn't usable, the card shows no logo; the build doesn't try a later image.
 - **What's accepted:** PNG, JPEG, WebP or GIF up to 1 MB, recognized by the file's contents. SVG isn't accepted. An animated GIF or WebP keeps only its first frame.
 - **How it's served:** the build re-encodes the image as a WebP of at most 128 × 128 px and publishes it at `/project-logos/<entry-id>.webp`. Visitors' browsers never contact GitHub for it. The card shows it in a 64 × 64 px box next to the project name. It's decorative (empty `alt`), because the name is right next to it.

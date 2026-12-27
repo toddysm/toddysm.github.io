@@ -31,6 +31,18 @@ describe('findReadmeLogo', () => {
     expect(findReadmeLogo('```html\n<!-- sample\n```\n![logo](logo.png)')).toBe('logo.png');
     expect(findReadmeLogo('![logo](logo.png)\n```\n![s](s.png)')).toBe('logo.png');
     expect(findReadmeLogo('```\n![s](s.png)\n![t](t.png)')).toBeUndefined();
+    expect(findReadmeLogo('Example:\n\n    ![sample](sample.png)\n\n![Logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('  ```\n  ![sample](sample.png)\n  ```\n![Logo](logo.png)')).toBe('logo.png');
+    // An indented <img> inside an HTML block is not code.
+    expect(findReadmeLogo('<p align="center">\n\n    <img src="media/logo.png">\n</p>')).toBeUndefined();
+    expect(findReadmeLogo('<p align="center">\n    <img src="media/logo.png">\n</p>')).toBe('media/logo.png');
+  });
+
+  it('parses Markdown destinations with parentheses and escapes', () => {
+    expect(findReadmeLogo('![Logo](media/logo(1).png)')).toBe('media/logo(1).png');
+    expect(findReadmeLogo('![Logo](media/logo\\(2\\).png "Logo")')).toBe('media/logo(2).png');
+    expect(findReadmeLogo('[![Logo](docs/logo.png)](https://example.com)')).toBe('docs/logo.png');
+    expect(findReadmeLogo('![a [nested] alt](nested.png)')).toBe('nested.png');
   });
 
   it('skips paths that leave the repository, cannot be decoded or contain control characters', () => {
@@ -127,6 +139,23 @@ describe('fetchProjectLogo', () => {
     const { fetch } = fakeFetch({ '/repos/o/r/readme': () => readme('![l](logo.png)'), '/repos/o/r/contents/logo.png': image });
     expect(await fetchProjectLogo('o/r', { fetch, log: (message) => messages.push(message) })).toEqual({ ok: false, reason });
     expect(messages).toEqual([`[logo] o/r unavailable: ${reason}`]);
+  });
+
+  it('retries when the connection drops while reading the image, but not after malformed JSON', async () => {
+    let imageCalls = 0;
+    const { fetch } = fakeFetch({
+      '/repos/o/r/readme': () => readme('![l](logo.png)'),
+      '/repos/o/r/contents/logo.png': () =>
+        ++imageCalls === 1
+          ? new Response(new ReadableStream({ start: (controller) => controller.error(new TypeError('terminated')) }), { status: 200 })
+          : new Response(LOGO_PNG, { status: 200 }),
+    });
+    expect((await fetchProjectLogo('o/r', { fetch }))?.ok).toBe(true);
+    expect(imageCalls).toBe(2);
+    let readmeCalls = 0;
+    const malformed = fakeFetch({ '/repos/o/r/readme': () => (readmeCalls++, new Response('{not json', { status: 200 })) });
+    expect(await fetchProjectLogo('o/r', { fetch: malformed.fetch })).toEqual({ ok: false, reason: 'malformed README response' });
+    expect(readmeCalls).toBe(1);
   });
 
   it('does not retry after a rate-limit response', async () => {

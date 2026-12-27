@@ -54,28 +54,90 @@ const NO_RETRY = new Set([403, 429]);
 
 /**
  * Removes code and comments, so that sample or commented-out images aren't mistaken for the logo:
- * fenced blocks (also indented, with longer closing fences, or unclosed to the end), then inline code
- * spans, then HTML comments (an unclosed one hides the rest, as on GitHub).
+ * - fenced blocks (at any indentation, closed by an equal or longer fence, or unclosed to the end)
+ * - indented code blocks (4 spaces or a tab after a blank line), except inside HTML blocks such as
+ *   an indented `<img>` within `<p align="center">`
+ * - then inline code spans, then HTML comments (an unclosed one hides the rest, as on GitHub)
  */
 function stripCode(markdown: string): string {
   const lines: string[] = [];
   let fence: string | undefined;
+  let previousBlank = true;
+  let inHtml = false;
+  let inIndented = false;
   for (const line of markdown.split('\n')) {
-    const marker = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    const blank = line.trim() === '';
     if (fence) {
-      if (marker && marker[0] === fence[0] && marker.length >= fence.length && /^\s*[`~]+\s*$/.test(line)) fence = undefined;
+      const marker = line.match(/^\s*(`{3,}|~{3,})\s*$/)?.[1];
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
       lines.push('');
-    } else if (marker) {
-      fence = marker;
-      lines.push('');
-    } else {
-      lines.push(line);
+      continue;
     }
+    const opening = inHtml ? undefined : line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    if (opening) {
+      fence = opening;
+      inIndented = false;
+      previousBlank = false;
+      lines.push('');
+      continue;
+    }
+    if (!blank && !inHtml && /^( {4}|\t)/.test(line) && (previousBlank || inIndented)) {
+      inIndented = true;
+      previousBlank = false;
+      lines.push('');
+      continue;
+    }
+    if (!blank) inIndented = false;
+    if (blank) inHtml = false;
+    else if (!inHtml && /^ {0,3}</.test(line)) inHtml = true;
+    previousBlank = blank;
+    lines.push(line);
   }
   return lines
     .join('\n')
     .replace(/(`+)[^`\n]+?\1/g, '')
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+}
+
+/** Markdown images (`![alt](destination "title")`) with CommonMark destinations: `<...>`, balanced parentheses and backslash escapes. */
+function markdownImages(text: string): { index: number; src: string }[] {
+  const images: { index: number; src: string }[] = [];
+  for (let start = text.indexOf('!['); start !== -1; start = text.indexOf('![', start + 2)) {
+    let i = start + 2;
+    for (let depth = 1; i < text.length && depth > 0; i++) {
+      if (text[i] === '\\') i++;
+      else if (text[i] === '[') depth++;
+      else if (text[i] === ']') depth--;
+    }
+    if (text[i] !== '(') continue;
+    i++;
+    while (text[i] === ' ' || text[i] === '\t' || text[i] === '\n') i++;
+    let destination = '';
+    if (text[i] === '<') {
+      const end = text.indexOf('>', i);
+      if (end === -1 || text.slice(i + 1, end).includes('\n')) continue;
+      destination = text.slice(i + 1, end);
+    } else {
+      let depth = 0;
+      for (; i < text.length; i++) {
+        const char = text[i];
+        if (char === '\\' && i + 1 < text.length && /[!-/:-@[-`{-~]/.test(text[i + 1])) {
+          destination += text[++i];
+          continue;
+        }
+        if (/\s/.test(char)) break;
+        if (char === '(') depth++;
+        else if (char === ')') {
+          if (depth === 0) break;
+          depth--;
+        }
+        destination += char;
+      }
+      if (depth !== 0) continue;
+    }
+    if (destination) images.push({ index: start, src: destination });
+  }
+  return images;
 }
 
 /**
@@ -86,11 +148,7 @@ function stripCode(markdown: string): string {
  */
 export function findReadmeLogo(markdown: string, readmePath = 'README.md'): string | undefined {
   const text = stripCode(markdown);
-  const sources: { index: number; src: string }[] = [];
-  // ![alt](path), ![alt](path "title") and ![alt](<path with spaces>)
-  for (const match of text.matchAll(/!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+["'][^)]*["'])?\s*\)/g)) {
-    sources.push({ index: match.index, src: match[1] ?? match[2] });
-  }
+  const sources = markdownImages(text);
   for (const match of text.matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
     sources.push({ index: match.index, src: match[1] ?? match[2] ?? match[3] });
   }
@@ -135,33 +193,44 @@ export async function fetchProjectLogo(repo: string, options: LogoOptions = {}):
   const headers: Record<string, string> = { 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'toddysm-portfolio-build' };
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
 
-  // At most one retry, and never after a 403 or 429 response, as for the status.
-  async function request(path: string, accept: string): Promise<Response> {
+  // At most one retry, and never after a 403 or 429 response, as for the status. The body is read
+  // inside the retried operation, so a dropped connection or timeout while reading is retried too.
+  async function request<T>(path: string, accept: string, read: (response: Response) => Promise<T>): Promise<T> {
     let lastError = '';
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const response = await doFetch(`${apiUrl}${path}`, { headers: { ...headers, Accept: accept }, signal: AbortSignal.timeout(timeoutMs) });
         if (NO_RETRY.has(response.status)) {
+          await response.body?.cancel();
           const limited = response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after');
           throw new LogoError(`HTTP ${response.status}${limited ? ' (rate limited)' : ''}`);
         }
         if (response.status >= 500) {
+          await response.body?.cancel();
           lastError = `HTTP ${response.status}`;
           continue;
         }
-        if (response.status !== 200) throw new LogoError(`HTTP ${response.status}`);
-        return response;
+        if (response.status !== 200) {
+          await response.body?.cancel();
+          throw new LogoError(`HTTP ${response.status}`);
+        }
+        return await read(response);
       } catch (error) {
         if (error instanceof LogoError) throw error;
-        lastError = error instanceof Error && error.name === 'TimeoutError' ? 'request timed out' : 'network error';
+        lastError = isTimeout(error) ? 'request timed out' : 'network error';
       }
     }
     throw new LogoError(lastError);
   }
 
   try {
-    const readme = (await (await request(`/repos/${repo}/readme`, 'application/vnd.github+json')).json().catch((error: unknown) => {
-      throw isTimeout(error) ? error : new LogoError('malformed README response');
+    const readme = (await request(`/repos/${repo}/readme`, 'application/vnd.github+json', async (response) => {
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new LogoError('malformed README response');
+      }
     })) as { path?: unknown; content?: unknown; encoding?: unknown } | null;
     if (typeof readme?.path !== 'string' || typeof readme.content !== 'string' || readme.encoding !== 'base64') {
       throw new LogoError('unexpected README response');
@@ -172,8 +241,7 @@ export async function fetchProjectLogo(repo: string, options: LogoOptions = {}):
       return null;
     }
     const encodedPath = source.split('/').map(encodeURIComponent).join('/');
-    const response = await request(`/repos/${repo}/contents/${encodedPath}`, 'application/vnd.github.raw');
-    const bytes = await readLimited(response, source);
+    const bytes = await request(`/repos/${repo}/contents/${encodedPath}`, 'application/vnd.github.raw', (response) => readLimited(response, source));
     if (!sniffImage(bytes)) throw new LogoError(`${source} isn't a PNG, JPEG, WebP or GIF image`);
     let webp: Uint8Array;
     try {
