@@ -27,7 +27,7 @@ The tests run in Chromium through Playwright, which `npm test` downloads the fir
 | --- | --- |
 | `npm run dev` | Builds the theme, then runs the theme's CSS watcher and the Astro dev server together |
 | `npm run lint` | Runs ESLint on the repository (configured in `eslint.config.js`) and checks that `package-lock.json` uses only the public npm registry |
-| `npm run fix:lockfile` | Rewrites package URLs from an npm mirror to the public registry; see [Dependabot updates](docs/deployment.md#dependabot-updates) |
+| `npm run fix:lockfile` | Rewrites package URLs from a recognized npm mirror to the public registry; see [Dependabot updates](docs/deployment.md#dependabot-updates) |
 | `npm run check` | Builds the theme, then type-checks the site with `astro check` |
 | `npm test` | Unit tests, browser and accessibility tests, the built-site check and the theme consumer test. The browser tests install Chromium for Playwright the first time. |
 | `npm run build` | Builds the site into `dist/` |
@@ -44,7 +44,7 @@ The tests run in Chromium through Playwright, which `npm test` downloads the fir
 | `src/site-paths.json` | The site's origin, its pages and the top-level paths it may publish |
 | `src/pages/`, `src/components/`, `src/layouts/`, `src/lib/` | The portfolio's pages and code |
 | `packages/site-theme/` | The shared theme, released separately as a GitHub Release tarball |
-| `scripts/` | Dev server, built-site check, test server, theme consumer test and release helpers |
+| `scripts/` | Dev server, built-site check, test server, theme consumer test, release helpers and the lockfile registry check |
 | `tests/` | Unit and browser tests and the theme consumer fixture |
 | `.github/` | CI, deploy and theme release workflows, Dependabot and the ruleset definitions |
 

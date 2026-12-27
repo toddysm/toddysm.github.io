@@ -7,7 +7,7 @@ The site is built and deployed by GitHub Actions. This guide explains what each 
 | Workflow | File | Runs on | What it does |
 | --- | --- | --- | --- |
 | CI | `.github/workflows/ci.yml` | Every pull request; pushes to `main` and `integration/**` | The **Validate** job: lint, `astro check`, tests, a production build checked with `check:dist`, and the `site-dist` preview artifact. Never deploys. |
-| Deploy site | `.github/workflows/deploy.yml` | Pushes to `main`, daily at 06:23 UTC, manual runs | Builds and checks `dist/`, then deploys it to GitHub Pages |
+| Deploy site | `.github/workflows/deploy.yml` | Pushes to `main`, daily (scheduled for 06:23 UTC; GitHub may start it later), manual runs | Builds and checks `dist/`, then deploys it to GitHub Pages |
 | Release site theme | `.github/workflows/release-theme.yml` | Pushed `site-theme-v<version>` tags | Releases the shared theme; see [the theme guide](theme.md#release-a-new-version) |
 
 Each workflow grants only the permissions its jobs need. Third-party actions are pinned to full commit SHAs. Pull requests from forks get a read-only token and no secrets.
@@ -72,7 +72,7 @@ GitHub Pages publishes the site from GitHub Actions (**Settings** → **Pages** 
 gh api repos/toddysm/toddysm.github.io/pages --jq .build_type
 ```
 
-It must print `workflow`; otherwise the deploy job skips every deployment.
+It must print `workflow`; otherwise the deploy job skips every deployment. If it prints anything else, set **Source** back to **GitHub Actions**, run `gh workflow run deploy.yml --ref main`, and [verify the deployment](#verify-a-deployment).
 
 Don't switch the source back to **Deploy from a branch**. The repository root no longer has a placeholder page or a `.nojekyll` file, so Pages would run Jekyll on the repository and publish its files instead of the site. To undo a bad change, [roll back](#roll-back) instead.
 
@@ -88,7 +88,7 @@ gh repo view toddysm/toddysm.github.io --json mergeCommitAllowed,squashMergeAllo
 
 Both values must be `true`. To turn merge commits on, run `gh repo edit toddysm/toddysm.github.io --enable-merge-commit`.
 
-1. Check that the rulesets don't exist yet. Running the commands below twice creates duplicates.
+1. Check whether the rulesets already exist. If `main` or `integration branches` is listed, don't run step 2 for it, because that creates a duplicate; to change it, use the `PUT` command below.
 
    ```sh
    gh api repos/toddysm/toddysm.github.io/rulesets --jq '.[] | "\(.id) \(.name) \(.enforcement)"'
@@ -151,7 +151,9 @@ Dependabot (`.github/dependabot.yml`) checks every week for updates to the npm p
 - Minor and patch updates are grouped into one pull request per ecosystem. Each major update gets its own pull request.
 - A new release is proposed only after it has been out for 7 days. Security updates aren't delayed.
 - Action updates keep the full commit SHA pins and update the version comment next to each one.
-- Dependabot can download npm packages only from the public registry, so every package in `package-lock.json` must come from `https://registry.npmjs.org/`. `npm run lint` fails otherwise. If your npm installs go through a mirror, run `npm run fix:lockfile` after installing. Installs through the mirror keep working. CI then confirms that every package installs from the public registry; to check locally, run `npm ci --registry=https://registry.npmjs.org/` if you can reach it.
+- Dependabot can download npm packages only from the public registry, so every package in `package-lock.json` must come from `https://registry.npmjs.org/`. `npm run lint` fails otherwise.
+
+If your npm installs go through a mirror, run `npm run fix:lockfile` after installing. It rewrites URLs from mirrors that use the `…/npm/registry/<package>/-/<file>.tgz` layout, such as Azure Artifacts feeds; installs through the mirror keep working afterwards. If it still reports URLs, reinstall those packages from the public registry, as its output says. CI then confirms that every package installs from the public registry; to check locally, run `npm ci --registry=https://registry.npmjs.org/` if you can reach it.
 
 To handle a Dependabot pull request:
 
