@@ -38,11 +38,18 @@ describe('findReadmeLogo', () => {
     expect(findReadmeLogo('<p align="center">\n    <img src="media/logo.png">\n</p>')).toBe('media/logo.png');
   });
 
-  it('prefers the light-mode variant and stays fast on crafted input', () => {
+  it('prefers the light-mode variant', () => {
     expect(findReadmeLogo('![dark](docs/logo-dark.png#gh-dark-mode-only)\n![light](docs/logo-light.png#gh-light-mode-only)')).toBe('docs/logo-light.png');
+  });
+
+  // The unbounded parser needed minutes for this input; the limit is generous so a busy runner doesn't flake.
+  it('stays fast on crafted input', { timeout: 15_000 }, () => {
     const started = performance.now();
-    expect(findReadmeLogo('!['.repeat(100_000) + '<img '.repeat(100_000))).toBeUndefined();
-    expect(performance.now() - started).toBeLessThan(2000);
+    for (const crafted of ['!['.repeat(100_000), '<img '.repeat(100_000), 'x' + '`'.repeat(100_000), '![](<'.repeat(100_000)]) {
+      expect(findReadmeLogo(crafted)).toBeUndefined();
+    }
+    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(findReadmeLogo(`![x](${'a'.repeat(3000)}.png)\n![logo](logo.png)`)).toBe('logo.png');
   });
 
   it('parses Markdown destinations with parentheses and escapes', () => {

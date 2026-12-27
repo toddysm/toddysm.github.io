@@ -95,7 +95,8 @@ function stripCode(markdown: string): string {
   }
   return lines
     .join('\n')
-    .replace(/(`+)[^`\n]+?\1/g, '')
+    // A span opens with a whole backtick run, so the engine never backtracks into a long run.
+    .replace(/(?<!`)(`+)(?!`)[^`\n]+?\1(?!`)/g, '')
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '');
 }
 
@@ -118,9 +119,10 @@ function markdownImages(text: string): { index: number; src: string }[] {
     while (text[i] === ' ' || text[i] === '\t' || text[i] === '\n') i++;
     let destination = '';
     if (text[i] === '<') {
-      const end = text.indexOf('>', i);
-      if (end === -1 || end - i > MAX_SCAN || text.slice(i + 1, end).includes('\n')) continue;
-      destination = text.slice(i + 1, end);
+      const segment = text.slice(i + 1, i + 1 + MAX_SCAN);
+      const close = segment.indexOf('>');
+      if (close === -1 || segment.slice(0, close).includes('\n')) continue;
+      destination = segment.slice(0, close);
     } else {
       let depth = 0;
       const end = Math.min(text.length, i + MAX_SCAN);
@@ -138,7 +140,8 @@ function markdownImages(text: string): { index: number; src: string }[] {
         }
         destination += char;
       }
-      if (depth !== 0) continue;
+      // An unclosed destination, or one longer than MAX_SCAN, isn't an image.
+      if (depth !== 0 || i >= end) continue;
     }
     if (destination) images.push({ index: start, src: destination });
   }
