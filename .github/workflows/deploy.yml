@@ -2,8 +2,8 @@
 # refresh the build-time GitHub status) and on manual dispatch. Only dist/ is deployed.
 #
 # The deploy job runs only for main and only when the repository's Pages source is "GitHub Actions"
-# (build type "workflow"). Before the owner switches the source, and for manual runs on any other
-# branch, runs build and check the site and skip the deployment, so the live site is unchanged.
+# (build type "workflow"). Manual runs on other branches, and any run while the source is a branch,
+# build and check the site and skip the deployment, so the live site is unchanged.
 name: Deploy site
 
 on:
