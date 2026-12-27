@@ -1,6 +1,6 @@
 # Add or change a featured project
 
-Each card on the portfolio comes from one JSON file in `src/content/projects/`. This guide shows how to add a project, change or remove one, and link to its project site once that site is live.
+Each card on the portfolio comes from one JSON file in `src/content/projects/`. This guide shows how to add a project, change or remove one, show its logo, and link to its project site once that site is live.
 
 ## Before you start
 
@@ -65,6 +65,21 @@ Each card on the portfolio comes from one JSON file in `src/content/projects/`. 
 - **Remove:** delete the project's JSON file. The project's own site under `/<repo>/` is unaffected; this repository never publishes that path.
 
 Do this on a new branch (step 1 above), then follow steps 3–5.
+
+## Show the project's logo
+
+The card shows the project's logo when the project's README has one. This is a change in the project's repository, not this one.
+
+1. On the project's default branch, commit the logo as a PNG, JPEG, WebP or GIF of at most 1 MB, ideally square and at least 128 × 128 px. SVG isn't accepted, and an animated image keeps only its first frame.
+2. In the project's README on the default branch, make the logo the first image with a path inside the repository, outside code and HTML comments. Badges and other external images may come before it. Use an inline Markdown image (`![Example](docs/media/logo.png)`) or an HTML `<img src>`; reference-style images (`![Example][logo]`) aren't recognized. An image whose path ends in `#gh-dark-mode-only` is skipped, so with a light/dark pair the light image becomes the logo. For example:
+
+   ```html
+   <p align="center"><img src="docs/media/logo.png" alt="Example" width="160"></p>
+   ```
+
+3. The portfolio picks it up at its next deployment: the next push to `main`, the daily run, or a manual run (`gh workflow run deploy.yml --ref main`).
+
+To check, once the change is on the project's default branch, run `npm run build` in this repository with a token as described in [the optional token](status-and-analytics.md#the-optional-token). The build reads the project from GitHub, not from a local clone. The logo is then in `dist/project-logos/<entry-id>.webp`; otherwise the build output has a `[logo]` line for the project that says why there's no logo. The rules are in [project logos](status-and-analytics.md#project-logos).
 
 ## Link to the project's own site
 

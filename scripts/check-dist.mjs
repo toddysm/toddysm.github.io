@@ -1,10 +1,11 @@
-// Checks the built site: reserved top-level paths only (never a featured repository's name),
+// Checks the built site: reserved top-level paths only (never a featured repository's name), card
+// logos under project-logos/ that are WebP images of at most 1 MB,
 // sitemaps that list only portfolio pages, no links to unpublished project sites, and no
 // client JavaScript beyond the theme's pre-paint script and toggle. When PUBLIC_GA4_ID is set, one
 // consent script is also allowed; without it, no analytics or consent code may appear at all.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { checkSitemap, checkTopLevel, checkUnpublishedLinks, readProjects } from './lib/dist-checks.mjs';
+import { checkProjectLogos, checkSitemap, checkTopLevel, checkUnpublishedLinks, readProjects } from './lib/dist-checks.mjs';
 
 const MAX_THEME_SCRIPT_BYTES = 2048;
 // The consent script ships only when analytics is configured.
@@ -30,6 +31,11 @@ const walk = (dir) => {
 walk(dist);
 
 const failures = [...checkTopLevel(readdirSync(dist), { reserved, projects })];
+const logoDir = join(dist, 'project-logos');
+if (existsSync(logoDir)) {
+  const entries = readdirSync(logoDir).map((name) => ({ name, bytes: readFileSync(join(logoDir, name)) }));
+  failures.push(...checkProjectLogos(entries, projects));
+}
 const sitemapFiles = readdirSync(dist).filter((name) => /^sitemap.*\.xml$/.test(name));
 for (const sitemap of sitemapFiles) {
   failures.push(...checkSitemap(readFileSync(join(dist, sitemap), 'utf8'), { origin, pages, sitemapFiles }));

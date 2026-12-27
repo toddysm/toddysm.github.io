@@ -1,6 +1,6 @@
 # How GitHub status and analytics work
 
-The portfolio is a static site: everything on it is computed when it's built. This article explains where the GitHub status on each project card comes from, what **Unavailable** means, and how optional Google Analytics and the consent banner work.
+The portfolio is a static site: everything on it is computed when it's built. This article explains where the GitHub status and the logo on each project card come from, what **Unavailable** means, and how optional Google Analytics and the consent banner work.
 
 ## GitHub status
 
@@ -41,6 +41,22 @@ To raise the limits, build with a token in `GITHUB_TOKEN`. All the data is publi
 Don't export it in your main shell. Other commands would see it too, and the GitHub CLI would use it instead of your own sign-in.
 
 The build sends the token only to `https://api.github.com`, or to a loopback test server, never to any other host. In GitHub Actions, the workflows pass the workflow's own read-only token automatically.
+
+## Project logos
+
+A card can also show the project's logo, which the build reads from the project's README on its default branch, the same way it reads the status.
+
+- **Which image:** the first image in the README, Markdown (`![…](…)`) or HTML (`<img src>`), whose path is inside the repository. Paths resolve against the README's folder; a path starting with `/` resolves against the repository root.
+  - Skipped: external images such as badges, `#gh-dark-mode-only` variants (the light variant is used), paths that leave the repository, and images in code (fenced or indented code blocks and inline code) or HTML comments.
+  - Only the first image with a path inside the repository is considered. If that file isn't usable, the card shows no logo; the build doesn't try a later image.
+- **What's accepted:** PNG, JPEG, WebP or GIF up to 1 MB, recognized by the file's contents. SVG isn't accepted. An animated GIF or WebP keeps only its first frame.
+- **How it's served:** the build re-encodes the image as a WebP of at most 128 × 128 px and publishes it at `/project-logos/<entry-id>.webp`. Visitors' browsers never contact GitHub for it. The card shows it in a 64 × 64 px box next to the project name. It's decorative (empty `alt`), because the name is right next to it.
+- **When there's no logo:** the README and the image are requested through the GitHub API, with the same timeout, retry and token rules as the status. Whenever a card has no logo, the build log says why, and the build still succeeds. For example:
+  - `[logo] toddysm/example: no logo, because the README has no image with a path inside the repository`
+  - `[logo] toddysm/example unavailable: docs/media/logo.svg isn't a PNG, JPEG, WebP or GIF image`
+  - `[logo] toddysm/example unavailable: HTTP 404` (the README, or the image at the path it names, isn't on the default branch)
+
+Like the status, a logo changes only when the site is rebuilt. To add or change one, see [show the project's logo](add-a-project.md#show-the-projects-logo).
 
 ## Analytics and consent
 

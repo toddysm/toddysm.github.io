@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSitemap, checkTopLevel, checkUnpublishedLinks } from '../../scripts/lib/dist-checks.mjs';
+import { checkProjectLogos, checkSitemap, checkTopLevel, checkUnpublishedLinks } from '../../scripts/lib/dist-checks.mjs';
 import paths from '../../src/site-paths.json';
 
 const projects = [
@@ -63,5 +63,28 @@ describe('checkSitemap', () => {
     const xml = `<urlset><loc>${origin}/regshape/</loc><loc>${origin}/robots.txt</loc><loc>${origin}/logo.png</loc><loc>https://example.com/</loc></urlset>`;
     expect(checkSitemap(xml, { origin, pages })).toHaveLength(4);
     expect(checkSitemap(`<sitemapindex><loc>${origin}/other.xml</loc></sitemapindex>`, { origin, pages, sitemapFiles: ['sitemap-0.xml'] })).toHaveLength(1);
+  });
+});
+
+describe('checkProjectLogos', () => {
+  const webp = Buffer.from('RIFF\0\0\0\0WEBPVP8 ');
+  const entries = [{ id: 'regshape', repo: 'toddysm/regshape' }];
+  it('accepts WebP logos named after project entries', () => {
+    expect(checkProjectLogos([{ name: 'regshape.webp', bytes: webp }], entries)).toEqual([]);
+  });
+  it('rejects other formats, unknown entries and oversized files', () => {
+    const failures = checkProjectLogos(
+      [
+        { name: 'regshape.svg', bytes: Buffer.from('<svg/>') },
+        { name: 'other.webp', bytes: webp },
+        { name: 'regshape.webp', bytes: Buffer.concat([webp, Buffer.alloc(1024 * 1024)]) },
+      ],
+      entries,
+    );
+    expect(failures).toEqual([
+      'project-logos/regshape.svg is not a WebP image',
+      "project-logos/other.webp doesn't belong to a project entry",
+      'project-logos/regshape.webp is larger than 1 MB',
+    ]);
   });
 });

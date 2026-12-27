@@ -1,6 +1,6 @@
 // Builds the portfolio against the local GitHub API mock to prove how status renders.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
@@ -63,9 +63,16 @@ function allFiles(dir: string): string[] {
 describe('build-time GitHub status', { timeout: 120_000 }, () => {
   it('renders fetched values, "No release yet" and "Unavailable", never zero for a failure', async () => {
     const mock = await startMockApi();
-    const { status, output, html } = await build({ PORTFOLIO_GITHUB_API: mock.url });
+    const { status, output, html, outDir } = await build({ PORTFOLIO_GITHUB_API: mock.url });
     await mock.close();
     expect(status, output).toBe(0);
+    // Only RegShape's README has a usable logo; Custos's is an SVG and RegTrellis's requests fail.
+    expect(readdirSync(join(outDir, 'project-logos'))).toEqual(['regshape.webp']);
+    expect(html.match(/<img [^>]*data-project-logo[^>]*>/g)).toEqual([
+      expect.stringContaining('src="/project-logos/regshape.webp"'),
+    ]);
+    expect(output).toContain("[logo] toddysm/custos unavailable: media/custos.svg isn't a PNG, JPEG, WebP or GIF image");
+    expect(output).toContain('[logo] toddysm/regtrellis unavailable: HTTP 500');
     expect(card(html, 'toddysm/regshape')).toEqual({
       'Open issues': String(OK_DATA.issues),
       'Open pull requests': String(OK_DATA.pulls),
@@ -88,8 +95,10 @@ describe('build-time GitHub status', { timeout: 120_000 }, () => {
 
   it('builds offline and without a token, with every value unavailable', async () => {
     // Port 9 (discard) has no listener, so every request fails to connect.
-    const { status, output, html } = await build({ PORTFOLIO_GITHUB_API: 'http://127.0.0.1:9' });
+    const { status, output, html, outDir } = await build({ PORTFOLIO_GITHUB_API: 'http://127.0.0.1:9' });
     expect(status, output).toBe(0);
+    expect(existsSync(join(outDir, 'project-logos'))).toBe(false);
+    expect(html).not.toContain('data-project-logo');
     for (const repo of ['toddysm/regshape', 'toddysm/custos', 'toddysm/regtrellis']) {
       expect(Object.values(card(html, repo))).toEqual(Array(5).fill('Unavailable'));
     }

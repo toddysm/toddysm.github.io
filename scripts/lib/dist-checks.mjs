@@ -54,3 +54,16 @@ export function checkSitemap(xml, { origin, pages, sitemapFiles = [] }) {
   }
   return failures;
 }
+
+/** Card logos are re-encoded WebP images of at most 1 MB, one per project entry. */
+export function checkProjectLogos(entries, projects) {
+  const failures = [];
+  const ids = new Set(projects.map((entry) => entry.id));
+  for (const { name, bytes } of entries) {
+    const webp = bytes.length >= 12 && bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP';
+    if (!/^[\w.-]+\.webp$/.test(name) || !webp) failures.push(`project-logos/${name} is not a WebP image`);
+    else if (!ids.has(name.slice(0, -'.webp'.length))) failures.push(`project-logos/${name} doesn't belong to a project entry`);
+    if (bytes.length > 1024 * 1024) failures.push(`project-logos/${name} is larger than 1 MB`);
+  }
+  return failures;
+}

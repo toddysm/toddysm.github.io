@@ -14,3 +14,4 @@ export declare function checkUnpublishedLinks(
   options: { origin: string },
 ): string[];
 export declare function checkSitemap(xml: string, options: { origin: string; pages: string[]; sitemapFiles?: string[] }): string[];
+export declare function checkProjectLogos(entries: { name: string; bytes: Buffer }[], projects: ProjectEntry[]): string[];
