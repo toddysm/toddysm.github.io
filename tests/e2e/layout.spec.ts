@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('renders the portfolio through SiteLayout with its own title, logo and navigation', async ({ page }) => {
+test('renders the portfolio through SiteLayout with its own title and logo', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('toddysm');
   const banner = page.getByRole('banner');
@@ -25,11 +25,14 @@ test('renders the portfolio through SiteLayout with its own title, logo and navi
 });
 
 for (const path of ['/', '/privacy/']) {
-  test(`the header menu on ${path} has only About`, async ({ page }) => {
+  test(`${path} has no header menu and links About from the footer`, async ({ page }) => {
     await page.goto(path);
-    const nav = page.getByRole('navigation', { name: 'Main' });
-    await expect(nav.getByRole('link')).toHaveCount(1);
-    await expect(nav.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', 'https://toddysm.com/about/');
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('banner').getByRole('link')).toHaveCount(1);
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'About', exact: true })).toHaveAttribute(
+      'href',
+      'https://toddysm.com/about/',
+    );
   });
 }
 
@@ -41,12 +44,13 @@ test('has no horizontal scrolling at 320 px', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Dark mode' })).toBeInViewport();
 });
 
-test('content links are underlined while header navigation stays plain', async ({ page }) => {
+test('content links are underlined while the header home link stays plain', async ({ page }) => {
   await page.goto('/');
   const decoration = (name: string) =>
     page.getByRole('link', { name, exact: true }).evaluate((el) => getComputedStyle(el).textDecorationLine);
   expect(await decoration('Site source')).toContain('underline');
-  expect(await decoration('About')).toBe('none');
+  expect(await decoration('About')).toContain('underline');
+  expect(await decoration('toddysm')).toBe('none');
 });
 
 test('a non-square logo keeps its aspect ratio', async ({ page }) => {

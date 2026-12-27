@@ -15,7 +15,9 @@ export const site = {
     { rel: 'icon', href: '/favicon-192.png', sizes: '192x192', type: 'image/png' },
     { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
   ],
-  nav: [{ label: 'About', href: 'https://toddysm.com/about/' }] satisfies NavLink[],
+  // No header menu: with an empty list the theme renders no <nav>. About is linked from the footer.
+  nav: [] satisfies NavLink[],
+  about: { label: 'About', href: 'https://toddysm.com/about/' },
   personalSite,
   operator: 'Toddy Mladenov',
   // Enabling analytics (PUBLIC_GA4_ID) makes the privacy page state these GA4 account and property settings; set them first:
