@@ -10,23 +10,33 @@ test('renders the portfolio through SiteLayout with its own title, logo and navi
   const title = (await home.locator('span').boundingBox()) ?? { width: 0, height: 0 };
   expect(title.width * title.height).toBeLessThanOrEqual(1);
   const logo = banner.locator('img[src="/logo.png"]');
-  await expect(logo).toBeVisible();
-  const box = await logo.boundingBox();
-  expect(box).toMatchObject({ width: 96, height: 96 });
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByRole('link')).toHaveCount(1);
-  await expect(nav.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', 'https://toddysm.com/about/');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(logo).toBeVisible();
+    expect(await logo.boundingBox(), colorScheme).toMatchObject({ width: 96, height: 96 });
+  }
+  await expect(page.locator('#projects')).toBeVisible();
   // The portfolio is served from `/`, so the separate shared home link isn't needed.
   await expect(page.locator('[data-shared-home]')).toHaveCount(0);
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.getByRole('contentinfo')).toContainText('Toddy Mladenov');
 });
 
+for (const path of ['/', '/privacy/']) {
+  test(`the header menu on ${path} has only About`, async ({ page }) => {
+    await page.goto(path);
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await expect(nav.getByRole('link')).toHaveCount(1);
+    await expect(nav.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', 'https://toddysm.com/about/');
+  });
+}
+
 test('has no horizontal scrolling at 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  await expect(page.getByRole('button', { name: 'Dark mode' })).toBeInViewport();
 });
 
 test('content links are underlined while header navigation stays plain', async ({ page }) => {
@@ -43,6 +53,7 @@ test('a non-square logo keeps its aspect ratio', async ({ page }) => {
   const wordmark = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="32" viewBox="0 0 96 32"><rect width="96" height="32"/></svg>';
   await logo.evaluate(async (img: HTMLImageElement, svg: string) => {
     img.setAttribute('width', '96');
+    img.setAttribute('height', '32');
     img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     await img.decode();
   }, wordmark);

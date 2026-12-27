@@ -57,7 +57,7 @@ While `pagesLive` is `false`, `contributeUrl`, `newsUrl` and `guidesUrl` must no
 | --- | --- |
 | `title`, `description` | Site title and default page description |
 | `logo` | Header logo. Required: `src`, a site-relative, root-absolute or external URL. Optional: `alt` (leave empty when the site title names the home link, as here), `srcDark` for dark mode, `width` and `height` (the image's intrinsic size, default 32), and `size`, the rendered height in pixels (default 32; the portfolio uses 96). |
-| `showTitle` | Whether the header shows the site title next to the logo. The portfolio sets `false`: the title is visually hidden but still names the home link for screen readers. |
+| `showTitle` | Boolean, default `true` in the theme. Whether the header shows the site title next to the logo. The portfolio sets `false`: the title is visually hidden but still names the home link for screen readers. |
 | `icons` | Favicon and touch icon `<link>` elements; the files are in `public/` |
 | `nav` | Header navigation links (`label`, `href`) |
 | `personalSite` | Link to toddysm.com, listed first under **Elsewhere** |

@@ -12,7 +12,8 @@ interface Props {
 }
 
 const { title, nav = [], logo, homeLabel = 'toddysm.github.io', showTitle = true } = Astro.props;
-const logoStyle = `height: ${logo?.size ?? 32}px`;
+// Without a size, the h-8 class keeps the default 32 px (2rem) height.
+const logoStyle = logo?.size ? `height: ${logo.size}px` : undefined;
 const base = import.meta.env.BASE_URL;
 const siteHome = withBase('', base);
 const current = Astro.url.pathname;
@@ -29,7 +30,7 @@ const current = Astro.url.pathname;
             width={logo.width ?? 32}
             height={logo.height ?? 32}
             style={logoStyle}
-            class:list={['w-auto', { 'st-logo-light': logo.srcDark }]}
+            class:list={['w-auto', { 'h-8': !logo.size, 'st-logo-light': logo.srcDark }]}
           />
         )
       }
@@ -41,12 +42,12 @@ const current = Astro.url.pathname;
             width={logo.width ?? 32}
             height={logo.height ?? 32}
             style={logoStyle}
-            class="st-logo-dark w-auto"
+            class:list={['st-logo-dark w-auto', { 'h-8': !logo.size }]}
           />
         )
       }
-      {/* A visually hidden title still names the home link for screen readers. */}
-      <span class:list={[{ 'sr-only': !showTitle }]}>{title}</span>
+      {/* A visually hidden title still names the home link for screen readers. Without a logo the title stays visible. */}
+      <span class:list={[{ 'sr-only': !showTitle && logo }]}>{title}</span>
     </a>
     {
       nav.length > 0 && (
