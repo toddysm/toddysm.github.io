@@ -12,6 +12,8 @@ test('renders the portfolio through SiteLayout with its own title, logo and navi
   const logo = banner.locator('img[src="/logo.png"]');
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
     await expect(logo).toBeVisible();
     expect(await logo.boundingBox(), colorScheme).toMatchObject({ width: 96, height: 96 });
   }
