@@ -8,9 +8,11 @@ interface Props {
   nav?: NavLink[];
   logo?: SiteLogo;
   homeLabel?: string;
+  showTitle?: boolean;
 }
 
-const { title, nav = [], logo, homeLabel = 'toddysm.github.io' } = Astro.props;
+const { title, nav = [], logo, homeLabel = 'toddysm.github.io', showTitle = true } = Astro.props;
+const logoStyle = `height: ${logo?.size ?? 32}px`;
 const base = import.meta.env.BASE_URL;
 const siteHome = withBase('', base);
 const current = Astro.url.pathname;
@@ -26,7 +28,8 @@ const current = Astro.url.pathname;
             alt={logo.alt ?? ''}
             width={logo.width ?? 32}
             height={logo.height ?? 32}
-            class:list={['h-8 w-auto', { 'st-logo-light': logo.srcDark }]}
+            style={logoStyle}
+            class:list={['w-auto', { 'st-logo-light': logo.srcDark }]}
           />
         )
       }
@@ -37,11 +40,13 @@ const current = Astro.url.pathname;
             alt={logo.alt ?? ''}
             width={logo.width ?? 32}
             height={logo.height ?? 32}
-            class="st-logo-dark h-8 w-auto"
+            style={logoStyle}
+            class="st-logo-dark w-auto"
           />
         )
       }
-      <span>{title}</span>
+      {/* A visually hidden title still names the home link for screen readers. */}
+      <span class:list={[{ 'sr-only': !showTitle }]}>{title}</span>
     </a>
     {
       nav.length > 0 && (

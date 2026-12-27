@@ -92,6 +92,9 @@ try {
     check(html.includes(`href="${BASE}docs/guide/"`), `${name}: deep link is not under ${BASE}`);
     check(/<link rel="stylesheet" href="\/regshape\/_astro\//.test(html), `${name}: stylesheet is not under ${BASE}`);
     check(!html.includes('<footer'), `${name}: renders an empty footer although no footer slot was given`);
+    // Without size or showTitle, the header keeps the theme defaults: a 32 px logo and a visible title.
+    check(html.includes('style="height: 32px"'), `${name}: logo isn't rendered at the default 32 px`);
+    check(/<span>regshape<\/span><\/a>/.test(html), `${name}: site title isn't visible by default`);
 
     for (const [, attribute, url] of html.matchAll(/\s(href|src)="(\/[^"#?]*)/g)) {
       if (url === '/') {

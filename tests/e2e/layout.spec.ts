@@ -4,12 +4,18 @@ test('renders the portfolio through SiteLayout with its own title, logo and navi
   await page.goto('/');
   await expect(page).toHaveTitle('toddysm');
   const banner = page.getByRole('banner');
-  await expect(banner.getByRole('link', { name: 'toddysm', exact: true })).toHaveAttribute('href', '/');
-  await expect(banner.locator('img[src="/logo.png"]')).toBeVisible();
+  // The title is visually hidden but still names the home link.
+  const home = banner.getByRole('link', { name: 'toddysm', exact: true });
+  await expect(home).toHaveAttribute('href', '/');
+  const title = (await home.locator('span').boundingBox()) ?? { width: 0, height: 0 };
+  expect(title.width * title.height).toBeLessThanOrEqual(1);
+  const logo = banner.locator('img[src="/logo.png"]');
+  await expect(logo).toBeVisible();
+  const box = await logo.boundingBox();
+  expect(box).toMatchObject({ width: 96, height: 96 });
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '#projects');
-  await expect(nav.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', 'https://www.toddysm.com');
-  await expect(nav.getByRole('link', { name: 'toddysm.com' })).toHaveCount(0);
+  await expect(nav.getByRole('link')).toHaveCount(1);
+  await expect(nav.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', 'https://toddysm.com/about/');
   // The portfolio is served from `/`, so the separate shared home link isn't needed.
   await expect(page.locator('[data-shared-home]')).toHaveCount(0);
   await expect(page.getByRole('main')).toBeVisible();
@@ -28,7 +34,7 @@ test('content links are underlined while header navigation stays plain', async (
   const decoration = (name: string) =>
     page.getByRole('link', { name, exact: true }).evaluate((el) => getComputedStyle(el).textDecorationLine);
   expect(await decoration('Site source')).toContain('underline');
-  expect(await decoration('Projects')).toBe('none');
+  expect(await decoration('About')).toBe('none');
 });
 
 test('a non-square logo keeps its aspect ratio', async ({ page }) => {
@@ -41,8 +47,8 @@ test('a non-square logo keeps its aspect ratio', async ({ page }) => {
     await img.decode();
   }, wordmark);
   const box = await logo.boundingBox();
-  expect(box?.height).toBe(32);
-  expect(box?.width).toBe(96);
+  expect(box?.height).toBe(96);
+  expect(box?.width).toBe(288);
 });
 
 test('links the toddysm.com icons, all served from this site', async ({ page, request }) => {
