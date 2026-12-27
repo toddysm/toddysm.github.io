@@ -151,7 +151,7 @@ Dependabot (`.github/dependabot.yml`) checks every week for updates to the npm p
 - Minor and patch updates are grouped into one pull request per ecosystem. Each major update gets its own pull request.
 - A new release is proposed only after it has been out for 7 days. Security updates aren't delayed.
 - Action updates keep the full commit SHA pins and update the version comment next to each one.
-- Dependabot can download npm packages only from the public registry, so every package in `package-lock.json` must come from `https://registry.npmjs.org/`. `npm run lint` fails otherwise. If your npm installs go through a mirror, run `npm run fix:lockfile` after installing, then `npm ci` to check the lockfile still installs.
+- Dependabot can download npm packages only from the public registry, so every package in `package-lock.json` must come from `https://registry.npmjs.org/`. `npm run lint` fails otherwise. If your npm installs go through a mirror, run `npm run fix:lockfile` after installing. Installs through the mirror keep working. CI then confirms that every package installs from the public registry; to check locally, run `npm ci --registry=https://registry.npmjs.org/` if you can reach it.
 
 To handle a Dependabot pull request:
 

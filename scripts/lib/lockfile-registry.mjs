@@ -1,7 +1,9 @@
-// package-lock.json must download every package from the public npm registry. CI can use other
-// mirrors, but Dependabot can reach only registry.npmjs.org, and contributors may have no access
-// to a private mirror. Installs through a mirror (such as an Azure Artifacts upstream feed) record
-// the mirror's URLs; fixLockfile rewrites them, keeping each package's integrity hash.
+// package-lock.json must download every package from the public npm registry: Dependabot can reach
+// only registry.npmjs.org (no private registries are configured), and contributors may not reach a
+// private mirror. Installs through a mirror (such as an Azure Artifacts upstream feed) record the
+// mirror's URLs; fixLockfile rewrites them, keeping each package's integrity hash. Installs through a
+// mirror keep working afterwards, because npm's default replace-registry-host=npmjs fetches
+// registry.npmjs.org URLs from the configured registry.
 
 export const NPM_REGISTRY = 'https://registry.npmjs.org/';
 // Azure Artifacts and similar mirrors serve "<feed>/npm/registry/<package>/-/<file>.tgz".
