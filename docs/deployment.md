@@ -22,7 +22,7 @@ The **Deploy site** workflow has two jobs:
 The **deploy** job runs only when both are true:
 
 - The run is for `main`. Manual runs on other branches build and check the site, then skip the deployment with a warning.
-- The Pages source is **GitHub Actions**. Until then, every run skips the deployment with the warning "The Pages source is still a branch", and the branch-built site stays live.
+- The Pages source is **GitHub Actions**, as it has been since 2026-12-25. If it were ever set back to a branch, every run would skip the deployment with the warning "The Pages source is still a branch"; see [Pages source](#pages-source).
 
 Deployments never overlap. Runs for `main` wait for each other, and a newer waiting run replaces an older waiting one.
 
@@ -64,20 +64,21 @@ gh pr create --base main
 
 Merging the revert deploys the previous version. For a faster temporary fix, you can re-run the last good **Deploy site** run (**Re-run all jobs**), if it's less than 30 days old; GitHub doesn't re-run older runs. The re-run rebuilds that run's commit, but the next push or daily run deploys `main` again, so still revert the change.
 
-## Switch the Pages source (one-time cutover)
+## Pages source
 
-Until this switch, GitHub Pages builds the site from the `main` branch root, which serves a placeholder page. The repository owner switches it in a chosen window:
+GitHub Pages publishes the site from GitHub Actions (**Settings** → **Pages** → **Build and deployment** → **Source**: **GitHub Actions**). The repository owner switched it from the `main` branch root on 2026-12-25. To check it:
 
-1. In **Settings** → **Pages** → **Build and deployment**, set **Source** to **GitHub Actions**. Check that `gh api repos/toddysm/toddysm.github.io/pages --jq .build_type` prints `workflow`; until it does, deploy runs skip the deployment.
-2. Run the workflow: `gh workflow run deploy.yml --ref main`.
-3. [Verify the deployment](#verify-a-deployment).
-4. In a follow-up pull request, remove the placeholder `index.html` and `.nojekyll` from the repository root. Don't remove them before the switch: while Pages builds from the branch, removing `.nojekyll` would make Jekyll rebuild the live site.
+```sh
+gh api repos/toddysm/toddysm.github.io/pages --jq .build_type
+```
 
-To undo the switch before step 4, set **Source** back to **Deploy from a branch**, with `main` and `/ (root)`; Pages serves the placeholder again. After step 4, first restore `index.html` and `.nojekyll` by reverting the follow-up pull request, then switch the source back. Otherwise Jekyll would publish the repository's files. To undo a bad deployment rather than the switch, [roll back](#roll-back) instead.
+It must print `workflow`; otherwise the deploy job skips every deployment.
+
+Don't switch the source back to **Deploy from a branch**. The repository root no longer has a placeholder page or a `.nojekyll` file, so Pages would run Jekyll on the repository and publish its files instead of the site. To undo a bad change, [roll back](#roll-back) instead.
 
 ## Branch rulesets
 
-The rules for `main` and `integration/**` are defined in `.github/rulesets/main.json` and `.github/rulesets/integration.json`; [the development workflow](development-workflow.md#branch-protection) summarizes them. GitHub doesn't read these files on its own; the repository owner applies them.
+The rules for `main` and `integration/**` are defined in `.github/rulesets/main.json` and `.github/rulesets/integration.json`; [the development workflow](development-workflow.md#branch-protection) summarizes them. GitHub doesn't read these files on its own. The repository owner applied them on 2026-12-27 with the steps below; use the same steps if they ever need to be applied again, for example after being deleted.
 
 Before applying them, check that the repository allows both merge commits and squash merging (**Settings** → **General** → **Pull Requests**). A ruleset can only narrow the merge methods the repository allows, and integration branches need merge commits for syncs. `main`'s ruleset still allows only squash.
 
@@ -150,6 +151,7 @@ Dependabot (`.github/dependabot.yml`) checks every week for updates to the npm p
 - Minor and patch updates are grouped into one pull request per ecosystem. Each major update gets its own pull request.
 - A new release is proposed only after it has been out for 7 days. Security updates aren't delayed.
 - Action updates keep the full commit SHA pins and update the version comment next to each one.
+- Dependabot can download npm packages only from the public registry, so every package in `package-lock.json` must come from `https://registry.npmjs.org/`. `npm run lint` fails otherwise. If your npm installs go through a mirror, run `npm run fix:lockfile` after installing, then `npm ci` to check the lockfile still installs.
 
 To handle a Dependabot pull request:
 

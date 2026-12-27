@@ -1,6 +1,6 @@
 # Branches, validation and pull request previews
 
-Every change reaches `main` through a pull request that passes CI, and every merge to `main` deploys the live site (after the one-time [Pages cutover](deployment.md#switch-the-pages-source-one-time-cutover)). This guide covers the everyday flow, previewing a pull request, and integration branches for larger changes that take several pull requests.
+Every change reaches `main` through a pull request that passes CI, and every merge to `main` deploys the live site. This guide covers the everyday flow, previewing a pull request, and integration branches for larger changes that take several pull requests.
 
 The commands use Git and the [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`, and need push access to this repository.
 
@@ -62,7 +62,7 @@ If the browser tests fail in CI, the run keeps a `playwright-results` artifact i
 
 Use an integration branch when a change needs several pull requests that shouldn't reach the live site one at a time, such as a redesign. An integration branch is named `integration/<name>`. It runs the same CI as `main`, but never deploys.
 
-Once the rulesets are active, integration branches accept neither force pushes nor direct pushes. You create the branch with a push, and every later change goes through a pull request.
+Integration branches accept neither force pushes nor direct pushes. You create the branch with a push, and every later change goes through a pull request.
 
 ### Create the branch
 
@@ -138,7 +138,7 @@ git branch -D integration/<name>
 
 ## Branch protection
 
-Two repository rulesets protect the branches. Their definitions are in `.github/rulesets/`, and they take effect once the repository owner applies them.
+Two repository rulesets protect the branches. Their definitions are in `.github/rulesets/`; the repository owner applied them on 2026-12-27.
 
 | Branch | Rules |
 | --- | --- |

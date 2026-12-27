@@ -26,7 +26,8 @@ The tests run in Chromium through Playwright, which `npm test` downloads the fir
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Builds the theme, then runs the theme's CSS watcher and the Astro dev server together |
-| `npm run lint` | Runs ESLint on the repository (configured in `eslint.config.js`) |
+| `npm run lint` | Runs ESLint on the repository (configured in `eslint.config.js`) and checks that `package-lock.json` uses only the public npm registry |
+| `npm run fix:lockfile` | Rewrites package URLs from an npm mirror to the public registry; see [Dependabot updates](docs/deployment.md#dependabot-updates) |
 | `npm run check` | Builds the theme, then type-checks the site with `astro check` |
 | `npm test` | Unit tests, browser and accessibility tests, the built-site check and the theme consumer test. The browser tests install Chromium for Playwright the first time. |
 | `npm run build` | Builds the site into `dist/` |

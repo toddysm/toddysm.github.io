@@ -24,7 +24,7 @@ If no value could be fetched at all, for example when building offline, the line
 
 ### How the status stays current
 
-The status changes only when the site is rebuilt. Once deployments are enabled (after the [one-time Pages cutover](deployment.md#switch-the-pages-source-one-time-cutover)), the deploy workflow rebuilds on every push to `main` and every day at 06:23 UTC, so the status is normally no more than about a day old. If the time stops advancing, see [when the daily refresh stops](deployment.md#when-the-daily-refresh-stops).
+The status changes only when the site is rebuilt. The deploy workflow rebuilds on every push to `main` and once a day (scheduled for 06:23 UTC; GitHub may start scheduled runs later), so the status is normally no more than about a day old. If the time stops advancing, see [when the daily refresh stops](deployment.md#when-the-daily-refresh-stops).
 
 During `npm run dev`, the dev server fetches the status on the first page load and reuses it while it runs.
 
