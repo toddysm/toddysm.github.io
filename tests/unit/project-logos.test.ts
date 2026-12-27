@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { fetchProjectLogo, findReadmeLogo, LOGO_PIXELS, MAX_LOGO_BYTES, sniffImage } from '../../src/lib/project-logos';
-import { LOGO_PNG } from '../fixtures/github-api-mock.mjs';
+import { LOGO_PNG, startMockApi } from '../fixtures/github-api-mock.mjs';
 
 describe('findReadmeLogo', () => {
   it('skips badges and external images and resolves the first in-repository image', () => {
@@ -23,8 +23,19 @@ describe('findReadmeLogo', () => {
     expect(findReadmeLogo('![x](../assets/logo.png)', 'docs/README.md')).toBe('assets/logo.png');
   });
 
-  it('ignores code samples and comments, and rejects paths that leave the repository', () => {
+  it('ignores code samples and comments', () => {
     expect(findReadmeLogo('```md\n![sample](sample.png)\n```\n<!-- <img src="old.png"> -->\n![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('Use `![logo](docs/sample.png)` in Markdown.\n![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('- Example:\n  ```md\n  ![s](s.png)\n  ```\n![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('````md\n```\n![s](s.png)\n````\n![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('```html\n<!-- sample\n```\n![logo](logo.png)')).toBe('logo.png');
+    expect(findReadmeLogo('![logo](logo.png)\n```\n![s](s.png)')).toBe('logo.png');
+    expect(findReadmeLogo('```\n![s](s.png)\n![t](t.png)')).toBeUndefined();
+  });
+
+  it('skips paths that leave the repository, cannot be decoded or contain control characters', () => {
+    expect(findReadmeLogo('![x](../banner.png)\n![%E0%A4%A](bad%E0%A4%A.png)\n![x](logo%0A::error::x.png)\n![logo](docs/logo.png)')).toBe('docs/logo.png');
+    expect(findReadmeLogo('![x](..logo.png)')).toBe('..logo.png');
     expect(findReadmeLogo('![x](../outside.png)')).toBeUndefined();
     expect(findReadmeLogo('No images, only [a link](docs/README.md).')).toBeUndefined();
   });
@@ -72,10 +83,38 @@ describe('fetchProjectLogo', () => {
     expect(seen.every((request) => request.auth === 'Bearer t0ken' && request.url.startsWith('https://api.github.com/'))).toBe(true);
   });
 
-  it('returns null when the README has no logo', async () => {
+  it('returns null and says so when the README has no logo', async () => {
+    const messages: string[] = [];
     const { fetch, seen } = fakeFetch({ '/repos/o/r/readme': () => readme('![badge](https://img.shields.io/x)') });
-    expect(await fetchProjectLogo('o/r', { fetch })).toBeNull();
+    expect(await fetchProjectLogo('o/r', { fetch, log: (message) => messages.push(message) })).toBeNull();
     expect(seen).toHaveLength(1);
+    expect(messages).toEqual(['[logo] o/r: no logo, because the README has no image with a path inside the repository']);
+  });
+
+  it('stops reading a body without a length header once it passes 1 MB', async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        controller.enqueue(new Uint8Array(256 * 1024).fill(0x89));
+        if (pulled > 20) controller.close();
+      },
+    });
+    const { fetch } = fakeFetch({ '/repos/o/r/readme': () => readme('![l](logo.png)'), '/repos/o/r/contents/logo.png': () => new Response(body, { status: 200 }) });
+    expect(await fetchProjectLogo('o/r', { fetch })).toEqual({ ok: false, reason: 'logo.png is larger than 1 MB' });
+    expect(pulled).toBeLessThan(10);
+  });
+
+  it('logs a failing image request against the local API mock', async () => {
+    const mock = await startMockApi({ scenarios: { 'o/r': 'missing-logo' } });
+    const messages: string[] = [];
+    try {
+      expect(await fetchProjectLogo('o/r', { apiUrl: mock.url, log: (message) => messages.push(message) })).toEqual({ ok: false, reason: 'HTTP 404' });
+    } finally {
+      await mock.close();
+    }
+    expect(messages).toEqual(['[logo] o/r unavailable: HTTP 404']);
+    expect(mock.requests.map((request) => request.path)).toEqual(['/repos/o/r/readme', '/repos/o/r/contents/media/missing.png']);
   });
 
   it.each([

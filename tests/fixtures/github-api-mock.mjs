@@ -33,6 +33,8 @@ const README = {
   ].join('\n'),
   // The only image inside the repository is an SVG, which the build must not publish.
   'no-release-rate-limited-search': ['<img src="media/custos.svg" alt="Custos">', '# Custos'].join('\n'),
+  // A logo path the repository doesn't have, so the image request fails.
+  'missing-logo': '![logo](media/missing.png)',
 };
 const FILES = {
   'docs/media/regshape-logo.png': LOGO_PNG,
@@ -41,7 +43,9 @@ const FILES = {
 
 /**
  * Starts the mock on 127.0.0.1. `requests` records every path and Authorization header.
- * Scenarios: ok, no-release-rate-limited-search, failing (HTTP 500), malformed (invalid JSON).
+ * Scenarios: ok, no-release-rate-limited-search, failing (HTTP 500), malformed (invalid JSON), and for
+ * logos only, missing-logo (the README's logo file returns HTTP 404).
+ * @param {{ scenarios?: Record<string, string>, port?: number }} [options]
  */
 export async function startMockApi({ scenarios = DEFAULT_SCENARIOS, port = 0 } = {}) {
   const requests = [];

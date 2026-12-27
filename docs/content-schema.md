@@ -3,7 +3,7 @@
 This reference lists every field of a project entry, the site settings in `src/site.config.ts` and the reserved paths in `src/site-paths.json`.
 
 - `npm run build` enforces the project entry rules. Its error message names the entry and the field.
-- `npm run check:dist` enforces the rules about links to project sites and top-level paths. Its message names the page or the path.
+- `npm run check:dist` enforces the rules about links to project sites, top-level paths and card logo files. Its message names the page or the path.
 
 ## Project entries
 
@@ -81,4 +81,4 @@ The portfolio shares `https://toddysm.github.io/` with the project sites. Each p
 | `pages` | Portfolio pages that go in the sitemap: `/` and `/privacy/` |
 | `reserved` | Every top-level file and folder the build may produce, for example `_astro`, `privacy`, `project-logos`, `index.html`, `robots.txt`, the sitemaps and the icons |
 
-`npm run check:dist` fails if `dist/` contains a top-level path that isn't reserved, or one named after a featured project's repository. When you add a page or a top-level file in `public/`, add its top-level name to `reserved`. Add a page's path to `pages` too. Never reserve the name of a project repository.
+`npm run check:dist` fails if `dist/` contains a top-level path that isn't reserved, or one named after a featured project's repository. It also fails if `project-logos/` contains a file that isn't a WebP named after a project entry (`<entry-id>.webp`), or one larger than 1 MB. When you add a page or a top-level file in `public/`, add its top-level name to `reserved`. Add a page's path to `pages` too. Never reserve the name of a project repository.

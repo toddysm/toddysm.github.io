@@ -8,8 +8,10 @@ import { getProjects } from '../lib/projects';
 import { site } from '../site.config';
 
 const projects = await getProjects();
-const { fetchedAt, statuses, nothingFetched } = await fetchAllStatuses(projects.map((project) => project.repo));
-const logos = await fetchAllLogos(projects);
+const [{ fetchedAt, statuses, nothingFetched }, logos] = await Promise.all([
+  fetchAllStatuses(projects.map((project) => project.repo)),
+  fetchAllLogos(projects),
+]);
 ---
 
 <PortfolioLayout>
