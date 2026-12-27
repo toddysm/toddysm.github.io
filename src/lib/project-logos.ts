@@ -157,7 +157,8 @@ function markdownImages(text: string): { index: number; src: string }[] {
 export function findReadmeLogo(markdown: string, readmePath = 'README.md'): string | undefined {
   const text = stripCode(markdown);
   const sources = markdownImages(text);
-  for (const match of text.matchAll(/<img\b[^>]{0,2000}?\ssrc\s*=\s*(?:"([^"]{0,2000})"|'([^']{0,2000})'|([^\s>]{1,2000}))/gi)) {
+  // Over-long values (quoted or not) don't match at all, rather than being cut short.
+  for (const match of text.matchAll(/<img\b[^>]{0,2000}?\ssrc\s*=\s*(?:"([^"]{0,2000})"|'([^']{0,2000})'|([^\s"'<>]{1,2000})(?=[\s>]|$))/gi)) {
     sources.push({ index: match.index, src: match[1] ?? match[2] ?? match[3] });
   }
   sources.sort((a, b) => a.index - b.index);

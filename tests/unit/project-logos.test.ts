@@ -50,6 +50,9 @@ describe('findReadmeLogo', () => {
     }
     expect(performance.now() - started).toBeLessThan(10_000);
     expect(findReadmeLogo(`![x](${'a'.repeat(3000)}.png)\n![logo](logo.png)`)).toBe('logo.png');
+    expect(findReadmeLogo(`<img src="https://x.test/b?l=${'A'.repeat(3000)}">\n![logo](logo.png)`)).toBe('logo.png');
+    expect(findReadmeLogo(`<img src=${'a'.repeat(3000)}.png>\n![logo](logo.png)`)).toBe('logo.png');
+    expect(findReadmeLogo('<img src=media/logo.png alt="x">')).toBe('media/logo.png');
   });
 
   it('parses Markdown destinations with parentheses and escapes', () => {
