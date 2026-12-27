@@ -33,6 +33,7 @@ const analytics = readAnalyticsConfig();
   <slot />
   <Fragment slot="footer">
     <p>© Toddy Mladenov</p>
+    <a href={site.about.href}>{site.about.label}</a>
     <a href="/privacy/">Privacy</a>
     {
       analytics.enabled && (

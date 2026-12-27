@@ -40,7 +40,7 @@ The tests run in Chromium through Playwright, which `npm test` downloads the fir
 | Path | Contents |
 | --- | --- |
 | `src/content/projects/` | One JSON file per featured project |
-| `src/site.config.ts` | Site title, navigation, logo, icons and profile links |
+| `src/site.config.ts` | Site title, logo, icons, header navigation (empty), the footer's About link and profile links |
 | `src/site-paths.json` | The site's origin, its pages and the top-level paths it may publish |
 | `src/pages/`, `src/components/`, `src/layouts/`, `src/lib/` | The portfolio's pages and code |
 | `packages/site-theme/` | The shared theme, released separately as a GitHub Release tarball |

@@ -418,3 +418,13 @@ test('every link and button on the analytics privacy page is reachable by keyboa
   }
   expect(targets.filter((id) => !reached.has(id))).toEqual([]);
 });
+
+test('the longest footer (with Cookie settings) fits at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ['/', '/privacy/']) {
+    await page.goto(path);
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Cookie settings' })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, path).toBeLessThanOrEqual(0);
+  }
+});
