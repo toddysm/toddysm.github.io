@@ -17,7 +17,14 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const analytics = readAnalyticsConfig();
 ---
 
-<SiteLayout title={site.title} pageTitle={pageTitle} description={description} logo={site.logo} nav={site.nav}>
+<SiteLayout
+  title={site.title}
+  pageTitle={pageTitle}
+  description={description}
+  logo={site.logo}
+  showTitle={site.showTitle}
+  nav={site.nav}
+>
   <Fragment slot="head">
     <link rel="canonical" href={canonical} />
     {site.icons.map((icon) => <link rel={icon.rel} href={icon.href} sizes={icon.sizes} type={icon.type} />)}

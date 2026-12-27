@@ -43,7 +43,7 @@ const nav = [{ label: 'Guide', href: 'docs/guide/' }];
 </SiteLayout>
 ```
 
-The logo renders 32 px tall; pass its intrinsic `width` and `height` when it isn't square. Add `srcDark` to show a different logo in dark mode. Relative `href` and `src` values resolve under the site's Astro `base`, for example `/regshape/`. On a site with a base path, the header also shows a shared home link to `/`.
+The logo renders 32 px tall; set `size` on the logo for a different rendered height, for example `logo={{ src: 'logo.png', width: 192, height: 192, size: 96 }}`. Pass its intrinsic `width` and `height` when it isn't square. Add `srcDark` to show a different logo in dark mode. To show only the logo, pass `showTitle={false}`: the title is then visually hidden but still names the home link for screen readers, so keep the logo's `alt` empty. Without a logo, the title stays visible. `size` and `showTitle` were added after 0.1.0; they need the next theme release. Relative `href` and `src` values resolve under the site's Astro `base`, for example `/regshape/`. On a site with a base path, the header also shows a shared home link to `/`.
 
 ## Your own Tailwind utilities
 
