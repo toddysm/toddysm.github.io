@@ -64,7 +64,7 @@ The logo isn't a field. It comes from the first in-repository image in the proje
 | `showTitle` | Boolean, default `true` in the theme. Whether the header shows the site title next to the logo. The portfolio sets `false`: the title is visually hidden but still names the home link for screen readers. |
 | `icons` | Favicon and touch icon `<link>` elements; the files are in `public/` |
 | `nav` | Header navigation links (`label`, `href`). Empty in the portfolio, so the header shows no menu. |
-| `about` | The footer's **About** link (`label`, `href`), pointing to https://toddysm.com/about/ |
+| `about` | The footer's **About** link (`label`, `href`), pointing to `https://toddysm.com/about/` |
 | `personalSite` | Link to toddysm.com, listed first under **Elsewhere** |
 | `operator` | Who runs the site, named on the privacy page |
 | `analyticsRetention` | Google Analytics data retention stated on the privacy page; see [status and analytics](status-and-analytics.md#analytics-and-consent) |
